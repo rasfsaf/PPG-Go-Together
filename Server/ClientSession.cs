@@ -42,7 +42,7 @@ public sealed class ClientSession : IAsyncDisposable
 	{
 		if (!HasTelemetry)
 		{
-			return 50f;
+			return 1f;
 		}
 		if (EmaFps < 45f)
 		{

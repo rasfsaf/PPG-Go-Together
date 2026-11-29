@@ -105,7 +105,6 @@ namespace PPGT.Syncing
 			this.Register();
 			this.OwnerPlayerId = LobbyManager.HostPlayerId;
 			this.IsMine = LobbyManager.IsHost;
-			IslandAuthority.RegisterSpawnedIsland(this);
 		}
 
 		internal void Register()

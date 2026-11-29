@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using PPGT.LobbySystem;
 using UnityEngine;
@@ -35,13 +36,19 @@ namespace PPGT.Syncing
 				return;
 			}
 
+			List<uint> islandIds = new List<uint>();
 			foreach (PhysicalBehaviour physicalBehaviour in gameObject.GetAllComponents<PhysicalBehaviour>())
 			{
 				if (physicalBehaviour == null) continue;
 				GameObject go = physicalBehaviour.gameObject;
 				Utils.GetOrAddComponent<GripInfo>(go);
 				Utils.GetOrAddComponent<JointSync>(go);
-				Utils.GetOrAddComponent<UniqueObject>(go).Register();
+				UniqueObject uo = Utils.GetOrAddComponent<UniqueObject>(go);
+				uo.Register();
+				if (uo.ID != 0U)
+				{
+					islandIds.Add(uo.ID);
+				}
 				NetworkPhysicalObject npo = Utils.GetOrAddComponent<NetworkPhysicalObject>(go);
 				npo.Register();
 				Utils.GetOrAddComponent<DraggingSync>(go).Initialize(npo);
@@ -69,6 +76,11 @@ namespace PPGT.Syncing
 				{
 					JointBase.Add(joint2D);
 				}
+			}
+
+			if (islandIds.Count > 0)
+			{
+				IslandAuthority.RegisterSpawnedIslandGroup(islandIds);
 			}
 		}
 

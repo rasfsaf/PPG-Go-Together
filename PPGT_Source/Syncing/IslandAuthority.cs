@@ -111,19 +111,26 @@ namespace PPGT.Syncing
 			}
 		}
 
-		internal static void RegisterSpawnedIsland(NetworkPhysicalObject npo)
+		internal static void RegisterSpawnedIslandGroup(List<uint> objectIds)
 		{
-			if (!LobbyManager.LobbyIsExists || npo == null || npo.UniqueObject == null || npo.UniqueObject.ID == 0U)
+			if (!LobbyManager.LobbyIsExists || objectIds == null || objectIds.Count == 0)
 			{
 				return;
 			}
-			uint id = npo.UniqueObject.ID;
-			if (Owners.ContainsKey(id))
+			List<uint> unowned = null;
+			for (int i = 0; i < objectIds.Count; i++)
 			{
-				return;
+				uint id = objectIds[i];
+				if (id != 0U && !Owners.ContainsKey(id))
+				{
+					if (unowned == null) unowned = new List<uint>();
+					unowned.Add(id);
+				}
 			}
-			// Request server balancer to assign this new object to the highest stable-FPS client
-			ClaimObjects(new List<uint> { id }, expectedEpoch: 0U, assignToBestIfUnowned: true);
+			if (unowned != null && unowned.Count > 0)
+			{
+				ClaimObjects(unowned, expectedEpoch: 0U, assignToBestIfUnowned: true);
+			}
 		}
 
 		internal static void ClaimObjects(List<uint> objectIds, uint expectedEpoch, bool assignToBestIfUnowned)
