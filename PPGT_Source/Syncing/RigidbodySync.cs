@@ -67,7 +67,7 @@ namespace PPGT.Syncing
 			}
 
 			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
-			float bufferDelay = Mathf.Clamp(interval * 2.5f, 0.04f, 0.08f);
+			float bufferDelay = Mathf.Clamp(interval * 3.0f, 0.05f, 0.10f);
 			float targetPlayTime = Time.unscaledTime - bufferDelay;
 
 			if (this.m_PlayTime <= 0f || Mathf.Abs(targetPlayTime - this.m_PlayTime) > 0.25f)
@@ -133,8 +133,23 @@ namespace PPGT.Syncing
 				rb.WakeUp();
 			}
 
-			rb.position = nextPos;
-			rb.rotation = nextRot;
+			if (rb.interpolation != RigidbodyInterpolation2D.Interpolate)
+			{
+				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+			}
+
+			// Soft deviation correction: let local physics integrate flight smoothly and correct drift vs host
+			float posError = Vector2.Distance(rb.position, nextPos);
+			if (posError > 1.5f)
+			{
+				rb.position = nextPos;
+				rb.rotation = nextRot;
+			}
+			else
+			{
+				rb.position = Vector2.Lerp(rb.position, nextPos, 0.45f);
+				rb.rotation = Mathf.LerpAngle(rb.rotation, nextRot, 0.45f);
+			}
 			rb.velocity = nextVel;
 			rb.angularVelocity = nextAngVel;
 		}
