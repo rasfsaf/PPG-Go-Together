@@ -21,28 +21,25 @@ namespace PPGT.PacketSystem.Handlers
 		{
 			uint num = packet.ReadUInt();
 			Vector2 vector = packet.ReadVector2();
-			CoroutineHost.DelayedCoroutine(PPGT.Syncing.RigidbodySync.PlaybackBufferDelay, delegate
+			UniqueObject uniqueObject;
+			if (!UniqueObject.Base.TryGetValue(num, out uniqueObject) || uniqueObject == null)
 			{
-				UniqueObject uniqueObject;
-				if (!UniqueObject.Base.TryGetValue(num, out uniqueObject) || uniqueObject == null)
-				{
-					return;
-				}
-				uniqueObject.transform.position = vector;
-				AtomBombBehaviour atomBombBehaviour;
-				if (uniqueObject.TryGetComponent<AtomBombBehaviour>(out atomBombBehaviour) && atomBombBehaviour != null)
-				{
-					UnityEngine.Object.Instantiate<GameObject>(atomBombBehaviour.ExplosionPrefab, atomBombBehaviour.transform.position, Quaternion.identity);
-					UnityEngine.Object.Destroy(atomBombBehaviour.gameObject);
-					return;
-				}
-				SeismicChargeBehaviour seismicChargeBehaviour;
-				if (uniqueObject.TryGetComponent<SeismicChargeBehaviour>(out seismicChargeBehaviour) && seismicChargeBehaviour != null)
-				{
-					UnityEngine.Object.Instantiate<GameObject>(seismicChargeBehaviour.ExplosionPrefab, seismicChargeBehaviour.transform.position, Quaternion.identity);
-					UnityEngine.Object.Destroy(seismicChargeBehaviour.gameObject);
-				}
-			});
+				return;
+			}
+			uniqueObject.transform.position = vector;
+			AtomBombBehaviour atomBombBehaviour;
+			if (uniqueObject.TryGetComponent<AtomBombBehaviour>(out atomBombBehaviour) && atomBombBehaviour != null)
+			{
+				UnityEngine.Object.Instantiate<GameObject>(atomBombBehaviour.ExplosionPrefab, atomBombBehaviour.transform.position, Quaternion.identity);
+				UnityEngine.Object.Destroy(atomBombBehaviour.gameObject);
+				return;
+			}
+			SeismicChargeBehaviour seismicChargeBehaviour;
+			if (uniqueObject.TryGetComponent<SeismicChargeBehaviour>(out seismicChargeBehaviour) && seismicChargeBehaviour != null)
+			{
+				UnityEngine.Object.Instantiate<GameObject>(seismicChargeBehaviour.ExplosionPrefab, seismicChargeBehaviour.transform.position, Quaternion.identity);
+				UnityEngine.Object.Destroy(seismicChargeBehaviour.gameObject);
+			}
 		}
 	}
 }

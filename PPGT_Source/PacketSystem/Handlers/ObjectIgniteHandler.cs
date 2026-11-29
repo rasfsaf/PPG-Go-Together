@@ -22,21 +22,18 @@ namespace PPGT.PacketSystem.Handlers
 		{
 			uint num = packet.ReadUInt();
 			bool flag = packet.ReadBool();
-			CoroutineHost.DelayedCoroutine(RigidbodySync.PlaybackBufferDelay, delegate
+			NetworkPhysicalObject networkPhysicalObject;
+			if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject) && networkPhysicalObject != null && networkPhysicalObject.PhysicalBehaviour != null)
 			{
-				NetworkPhysicalObject networkPhysicalObject;
-				if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject) && networkPhysicalObject != null && networkPhysicalObject.PhysicalBehaviour != null)
+				using (Patcher.BeginRemoteFireScope())
 				{
-					using (Patcher.BeginRemoteFireScope())
+					networkPhysicalObject.PhysicalBehaviour.SendMessage("IgniteInternal", flag, SendMessageOptions.DontRequireReceiver);
+					if (networkPhysicalObject.PhysicalBehaviour.OnFire && networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap)
 					{
-						networkPhysicalObject.PhysicalBehaviour.SendMessage("IgniteInternal", flag, SendMessageOptions.DontRequireReceiver);
-						if (networkPhysicalObject.PhysicalBehaviour.OnFire && networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap)
-						{
-							networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap.Points[UnityEngine.Random.Range(0, networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap.Points.Length)].FireIntensity = 1f;
-						}
+						networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap.Points[UnityEngine.Random.Range(0, networkPhysicalObject.PhysicalBehaviour.LocalFirePropagationMap.Points.Length)].FireIntensity = 1f;
 					}
 				}
-			});
+			}
 		}
 	}
 }

@@ -11,18 +11,15 @@ namespace PPGT.PacketSystem.Handlers
 		internal override void Handle(Packet packet)
 		{
 			uint id = packet.ReadUInt();
-			CoroutineHost.DelayedCoroutine(RigidbodySync.PlaybackBufferDelay, delegate
+			NetworkPhysicalObject networkPhysicalObject;
+			if (NetworkPhysicalObject.TryGet(id, out networkPhysicalObject) && networkPhysicalObject != null && networkPhysicalObject.PhysicalBehaviour != null)
 			{
-				NetworkPhysicalObject networkPhysicalObject;
-				if (NetworkPhysicalObject.TryGet(id, out networkPhysicalObject) && networkPhysicalObject != null && networkPhysicalObject.PhysicalBehaviour != null)
+				using (Patcher.BeginRemoteFireScope())
 				{
-					using (Patcher.BeginRemoteFireScope())
-					{
-						networkPhysicalObject.PhysicalBehaviour.Extinguish();
-						networkPhysicalObject.PhysicalBehaviour.BurnIntensity = 0f;
-					}
+					networkPhysicalObject.PhysicalBehaviour.Extinguish();
+					networkPhysicalObject.PhysicalBehaviour.BurnIntensity = 0f;
 				}
-			});
+			}
 		}
 	}
 }

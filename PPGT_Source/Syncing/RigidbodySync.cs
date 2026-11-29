@@ -22,7 +22,7 @@ namespace PPGT.Syncing
 		private float m_PlayTime;
 		private float m_PrevSnapshotTime;
 
-		internal static float PlaybackBufferDelay => Mathf.Clamp(Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f) * 3.0f, 0.05f, 0.10f);
+		internal static float PlaybackBufferDelay => 0f;
 
 		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
 
@@ -68,67 +68,7 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
-			float bufferDelay = PlaybackBufferDelay;
-			float targetPlayTime = Time.unscaledTime - bufferDelay;
-
-			if (this.m_PlayTime <= 0f || Mathf.Abs(targetPlayTime - this.m_PlayTime) > 0.25f)
-			{
-				this.m_PlayTime = targetPlayTime;
-			}
-			else
-			{
-				float drift = targetPlayTime - this.m_PlayTime;
-				this.m_PlayTime += Time.fixedUnscaledDeltaTime + drift * 0.1f;
-			}
-
-			while (this.m_Snapshots.Count > 0 && this.m_Snapshots.Peek().Time <= this.m_PlayTime)
-			{
-				StateSnapshot snap = this.m_Snapshots.Dequeue();
-				this.m_ReceivedPosition = snap.Pos;
-				this.m_ReceivedVelocity = snap.Vel;
-				this.m_ReceivedRotation = snap.Rot;
-				this.m_ReceivedAngularVelocity = snap.AngVel;
-				this.m_PrevSnapshotTime = snap.Time;
-			}
-
-			Vector2 nextPos;
-			float nextRot;
-			Vector2 nextVel;
-			float nextAngVel;
-			float elapsed = Time.unscaledTime - this.m_ReceiveTime;
-
-			if (this.m_Snapshots.Count > 0)
-			{
-				StateSnapshot next = this.m_Snapshots.Peek();
-				this.m_TargetPosition = next.Pos;
-				this.m_TargetVelocity = next.Vel;
-				this.m_TargetRotation = next.Rot;
-				this.m_TargetAngularVelocity = next.AngVel;
-
-				float span = Mathf.Max(0.001f, next.Time - this.m_PrevSnapshotTime);
-				float t = Mathf.Clamp01((this.m_PlayTime - this.m_PrevSnapshotTime) / span);
-				nextPos = Vector2.Lerp(this.m_ReceivedPosition, next.Pos, t);
-				nextRot = Mathf.LerpAngle(this.m_ReceivedRotation, next.Rot, t);
-				nextVel = Vector2.Lerp(this.m_ReceivedVelocity, next.Vel, t);
-				nextAngVel = Mathf.Lerp(this.m_ReceivedAngularVelocity, next.AngVel, t);
-			}
-			else if (elapsed <= 0.15f)
-			{
-				float overshoot = Mathf.Max(0f, elapsed - interval);
-				float damping = Mathf.Clamp01(1f - overshoot * 6f);
-				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping * 0.5f);
-				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping * 0.5f);
-				nextVel = this.m_TargetVelocity * damping;
-				nextAngVel = this.m_TargetAngularVelocity * damping;
-			}
-			else
-			{
-				nextPos = this.m_TargetPosition;
-				nextRot = this.m_TargetRotation;
-				nextVel = Vector2.zero;
-				nextAngVel = 0f;
-			}
+			float elapsed = Mathf.Clamp(Time.unscaledTime - this.m_ReceiveTime, 0f, 2.0f);
 
 			if (elapsed <= 0.25f && rb.IsSleeping())
 			{
@@ -140,9 +80,30 @@ namespace PPGT.Syncing
 				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 			}
 
-			// Velocity-based soft deviation correction: let Box2D + RigidbodyInterpolation2D integrate smoothly without position-teleport jitter
+			if (rb.bodyType == RigidbodyType2D.Dynamic
+				&& (rb.velocity.sqrMagnitude > 25f || this.m_TargetVelocity.sqrMagnitude > 25f)
+				&& rb.collisionDetectionMode != CollisionDetectionMode2D.Continuous)
+			{
+				rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+			}
+
+			// If no host packet arrived for >0.25s (up to 2s), let local Box2D physics predict forward naturally with collisions
+			if (elapsed > 0.25f)
+			{
+				return;
+			}
+
+			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f;
+			Vector2 gravity = (rb.bodyType == RigidbodyType2D.Dynamic && !isNearlyStationary)
+				? Physics2D.gravity * rb.gravityScale
+				: Vector2.zero;
+			Vector2 nextPos = this.m_TargetPosition + this.m_TargetVelocity * elapsed + 0.5f * gravity * (elapsed * elapsed);
+			Vector2 nextVel = this.m_TargetVelocity + gravity * elapsed;
+			float nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * elapsed;
+			float nextAngVel = this.m_TargetAngularVelocity;
+
 			float posError = Vector2.Distance(rb.position, nextPos);
-			if (posError > 1.5f)
+			if (posError > 4.0f)
 			{
 				rb.position = nextPos;
 				rb.rotation = nextRot;
@@ -161,7 +122,7 @@ namespace PPGT.Syncing
 				float dt = Mathf.Max(Time.fixedDeltaTime, 0.001f);
 				float gain = Mathf.Min(25f, 0.6f / dt);
 				Vector2 posCorrectionVel = (nextPos - rb.position) * gain;
-				Vector2 gravityComp = -Physics2D.gravity * (rb.gravityScale * dt);
+				Vector2 gravityComp = isNearlyStationary ? -Physics2D.gravity * (rb.gravityScale * dt) : Vector2.zero;
 				float rotDiff = Mathf.DeltaAngle(rb.rotation, nextRot);
 				rb.velocity = nextVel + posCorrectionVel + gravityComp;
 				rb.angularVelocity = nextAngVel + rotDiff * gain;
