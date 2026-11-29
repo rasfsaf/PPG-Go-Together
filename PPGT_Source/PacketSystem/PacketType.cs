@@ -81,6 +81,7 @@ namespace PPGT.PacketSystem
 		ObjectIgniteAt,
 		// Token: 0x0400011C RID: 284
 		ObjectIgniteAction,
+		ObjectExtinguish,
 		// Token: 0x0400011D RID: 285
 		ClearEverything,
 		// Token: 0x0400011E RID: 286

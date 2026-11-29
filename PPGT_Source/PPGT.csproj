@@ -135,6 +135,7 @@
     <Compile Include="PacketSystem\Handlers\ObjectDeleteHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ObjectEmpHitHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ObjectFieldsHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectExtinguishHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ObjectFreezeHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ObjectGripAttachHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ObjectGripDropHandler.cs" />

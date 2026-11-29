@@ -1706,12 +1706,35 @@ namespace PPGT
 			Patcher.ActiveSettingCategory = cat;
 		}
 
+		private static int _remoteFireDepth;
+
+		internal static bool IsApplyingRemoteFire => _remoteFireDepth > 0;
+
+		internal static IDisposable BeginRemoteFireScope()
+		{
+			_remoteFireDepth++;
+			return new RemoteFireScope();
+		}
+
+		private sealed class RemoteFireScope : IDisposable
+		{
+			private bool _disposed;
+			public void Dispose()
+			{
+				if (!_disposed)
+				{
+					_disposed = true;
+					if (_remoteFireDepth > 0) _remoteFireDepth--;
+				}
+			}
+		}
+
 		// Token: 0x060000C9 RID: 201 RVA: 0x00005310 File Offset: 0x00003510
 		[HarmonyPatch(typeof(PhysicalBehaviour), "Ignite", new Type[] { typeof(bool) })]
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability)
 		{
-			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
+			if (!LobbyManager.LobbyIsExists || IsApplyingRemoteFire)
 			{
 				return true;
 			}
@@ -1739,7 +1762,7 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability, Vector2 position)
 		{
-			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
+			if (!LobbyManager.LobbyIsExists || IsApplyingRemoteFire)
 			{
 				return true;
 			}
@@ -1752,6 +1775,52 @@ namespace PPGT
 					packet.Write(uniqueObject.ID);
 					packet.Write(ignoreFlammability);
 					packet.Write(position);
+					packet.SendToEveryone(0);
+				}
+				return true;
+			}
+			return false;
+		}
+
+		[HarmonyPatch(typeof(PhysicalBehaviour), "Ignite", new Type[] { typeof(Vector2) })]
+		[HarmonyPrefix]
+		private static bool PrefixIgniteAtPos(PhysicalBehaviour __instance, Vector2 position)
+		{
+			if (!LobbyManager.LobbyIsExists || IsApplyingRemoteFire)
+			{
+				return true;
+			}
+			if (LobbyManager.IsHost)
+			{
+				UniqueObject uniqueObject;
+				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))
+				{
+					Packet packet = new Packet(PacketType.ObjectIgniteAt);
+					packet.Write(uniqueObject.ID);
+					packet.Write(false);
+					packet.Write(position);
+					packet.SendToEveryone(0);
+				}
+				return true;
+			}
+			return false;
+		}
+
+		[HarmonyPatch(typeof(PhysicalBehaviour), "Extinguish")]
+		[HarmonyPrefix]
+		private static bool PrefixExtinguish(PhysicalBehaviour __instance)
+		{
+			if (!LobbyManager.LobbyIsExists || IsApplyingRemoteFire)
+			{
+				return true;
+			}
+			if (LobbyManager.IsHost)
+			{
+				UniqueObject uniqueObject;
+				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))
+				{
+					Packet packet = new Packet(PacketType.ObjectExtinguish);
+					packet.Write(uniqueObject.ID);
 					packet.SendToEveryone(0);
 				}
 				return true;

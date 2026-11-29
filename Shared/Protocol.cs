@@ -82,7 +82,8 @@ namespace PPGT.PacketSystem
 		ChatMessage = 73,
 		PlayerProfile = 74,
 		CreateSliderWire = 75,
-		ObjectEmpHit = 76
+		ObjectEmpHit = 76,
+		ObjectExtinguish = 77
 	}
 }
 

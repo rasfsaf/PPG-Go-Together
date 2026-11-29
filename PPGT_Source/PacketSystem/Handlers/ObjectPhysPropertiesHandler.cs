@@ -23,10 +23,11 @@ namespace PPGT.PacketSystem.Handlers
 			float num2 = packet.ReadFloat();
 			float num3 = packet.ReadFloat();
 			float num4 = packet.ReadFloat();
+			bool onFire = packet.UnreadLength >= 1 && packet.ReadBool();
 			NetworkPhysicalObject networkPhysicalObject;
 			if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject))
 			{
-				networkPhysicalObject.PhysicalPropertiesSync.Receive(num2, num3, num4);
+				networkPhysicalObject.PhysicalPropertiesSync.Receive(num2, num3, num4, onFire);
 			}
 		}
 	}

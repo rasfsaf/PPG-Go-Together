@@ -46,6 +46,11 @@ namespace PPGT
 			}
 		}
 
+		private void Update()
+		{
+			Syncing.ActivationSync.TickContinuous();
+		}
+
 		// Token: 0x04000008 RID: 8
 		private static CoroutineHost Instance;
 	}

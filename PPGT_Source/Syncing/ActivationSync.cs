@@ -12,7 +12,8 @@ namespace PPGT.Syncing
 	internal static class ActivationSync
 	{
 		private static int _remoteDepth;
-		private static readonly HashSet<uint> ActiveContinuousIds = new HashSet<uint>();
+		private static readonly Dictionary<uint, float> ActiveContinuousLastSeen = new Dictionary<uint, float>();
+		private static readonly List<uint> _expiredContinuous = new List<uint>();
 
 		internal static bool IsApplyingRemote => _remoteDepth > 0;
 
@@ -25,7 +26,8 @@ namespace PPGT.Syncing
 		internal static void Reset()
 		{
 			_remoteDepth = 0;
-			ActiveContinuousIds.Clear();
+			ActiveContinuousLastSeen.Clear();
+			_expiredContinuous.Clear();
 		}
 
 		internal static void EmitOnce(GameObject target, ushort channel = 0)
@@ -56,7 +58,9 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
-			if (ActiveContinuousIds.Add(uo.ID))
+			bool isNew = !ActiveContinuousLastSeen.ContainsKey(uo.ID);
+			ActiveContinuousLastSeen[uo.ID] = Time.unscaledTime;
+			if (isNew)
 			{
 				Packet packet = new Packet(PacketType.ObjectUseContinuousStart);
 				packet.Write(uo.ID);
@@ -65,22 +69,50 @@ namespace PPGT.Syncing
 			}
 		}
 
-		internal static void StopAllContinuous()
+		internal static void TickContinuous()
 		{
-			if (ActiveContinuousIds.Count == 0)
+			if (ActiveContinuousLastSeen.Count == 0)
 			{
 				return;
 			}
-			if (LobbyManager.LobbyIsExists)
+			float now = Time.unscaledTime;
+			_expiredContinuous.Clear();
+			foreach (KeyValuePair<uint, float> kvp in ActiveContinuousLastSeen)
 			{
-				foreach (uint id in ActiveContinuousIds)
+				if (now - kvp.Value > 0.15f)
+				{
+					_expiredContinuous.Add(kvp.Key);
+				}
+			}
+			for (int i = 0; i < _expiredContinuous.Count; i++)
+			{
+				uint id = _expiredContinuous[i];
+				ActiveContinuousLastSeen.Remove(id);
+				if (LobbyManager.LobbyIsExists)
 				{
 					Packet packet = new Packet(PacketType.ObjectUseContinuousStop);
 					packet.Write(id);
 					packet.SendToEveryone(1);
 				}
 			}
-			ActiveContinuousIds.Clear();
+		}
+
+		internal static void StopAllContinuous()
+		{
+			if (ActiveContinuousLastSeen.Count == 0)
+			{
+				return;
+			}
+			if (LobbyManager.LobbyIsExists)
+			{
+				foreach (uint id in ActiveContinuousLastSeen.Keys)
+				{
+					Packet packet = new Packet(PacketType.ObjectUseContinuousStop);
+					packet.Write(id);
+					packet.SendToEveryone(1);
+				}
+			}
+			ActiveContinuousLastSeen.Clear();
 		}
 
 		internal static void ApplyRemoteOnce(uint id, ushort channel)

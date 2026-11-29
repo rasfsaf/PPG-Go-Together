@@ -78,8 +78,8 @@ namespace PPGT.Syncing
 			}
 			else
 			{
-				float speed = this.m_Snapshots.Count > 4 ? 1.25f : 1.0f;
-				this.m_PlayTime += Time.fixedUnscaledDeltaTime * speed;
+				float drift = targetPlayTime - this.m_PlayTime;
+				this.m_PlayTime += Time.fixedUnscaledDeltaTime + drift * 0.1f;
 			}
 
 			while (this.m_Snapshots.Count > 0 && this.m_Snapshots.Peek().Time <= this.m_PlayTime)
@@ -140,20 +140,30 @@ namespace PPGT.Syncing
 				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 			}
 
-			// Soft deviation correction: let local physics integrate flight smoothly and correct drift vs host
+			// Velocity-based soft deviation correction: let Box2D + RigidbodyInterpolation2D integrate smoothly without position-teleport jitter
 			float posError = Vector2.Distance(rb.position, nextPos);
 			if (posError > 1.5f)
 			{
 				rb.position = nextPos;
 				rb.rotation = nextRot;
+				rb.velocity = nextVel;
+				rb.angularVelocity = nextAngVel;
+			}
+			else if (rb.bodyType == RigidbodyType2D.Kinematic)
+			{
+				rb.MovePosition(nextPos);
+				rb.MoveRotation(nextRot);
+				rb.velocity = nextVel;
+				rb.angularVelocity = nextAngVel;
 			}
 			else
 			{
-				rb.position = Vector2.Lerp(rb.position, nextPos, 0.45f);
-				rb.rotation = Mathf.LerpAngle(rb.rotation, nextRot, 0.45f);
+				float gain = Mathf.Min(12f, 0.35f / Mathf.Max(Time.fixedDeltaTime, 0.001f));
+				Vector2 posCorrectionVel = (nextPos - rb.position) * gain;
+				float rotDiff = Mathf.DeltaAngle(rb.rotation, nextRot);
+				rb.velocity = nextVel + posCorrectionVel;
+				rb.angularVelocity = nextAngVel + rotDiff * gain;
 			}
-			rb.velocity = nextVel;
-			rb.angularVelocity = nextAngVel;
 		}
 
 		internal void Initialize(NetworkPhysicalObject networkPhysicalObject)

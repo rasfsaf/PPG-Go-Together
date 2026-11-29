@@ -38,6 +38,7 @@ namespace PPGT.Syncing
 			this.m_ReceivedTemperature = (this.m_TargetTemperature = (this.m_LastTemperature = this.NetworkPhysicalObject.PhysicalBehaviour.Temperature));
 			this.m_ReceivedCharge = (this.m_TargetCharge = (this.m_LastCharge = this.NetworkPhysicalObject.PhysicalBehaviour.Charge));
 			this.m_ReceivedBurnIntensity = (this.m_TargetBurnIntensity = (this.m_LastBurnIntensity = this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity));
+			this.m_LastOnFire = this.NetworkPhysicalObject.PhysicalBehaviour.OnFire;
 			if (LobbyManager.LobbyIsExists)
 			{
 				base.StartCoroutine(this.SendPacket());
@@ -46,7 +47,7 @@ namespace PPGT.Syncing
 		}
 
 		// Token: 0x06000195 RID: 405 RVA: 0x00009678 File Offset: 0x00007878
-		internal void Receive(float temperature, float charge, float burnIntensity)
+		internal void Receive(float temperature, float charge, float burnIntensity, bool onFire)
 		{
 			this.m_ReceivedTemperature = this.m_TargetTemperature;
 			this.m_TargetTemperature = temperature;
@@ -55,6 +56,22 @@ namespace PPGT.Syncing
 			this.m_ReceivedBurnIntensity = this.m_TargetBurnIntensity;
 			this.m_TargetBurnIntensity = burnIntensity;
 			this.m_ReceiveTime = Time.unscaledTime;
+
+			PhysicalBehaviour pb = this.NetworkPhysicalObject != null ? this.NetworkPhysicalObject.PhysicalBehaviour : null;
+			if (pb != null && pb.OnFire != onFire)
+			{
+				using (Patcher.BeginRemoteFireScope())
+				{
+					if (onFire)
+					{
+						pb.SendMessage("IgniteInternal", true, SendMessageOptions.DontRequireReceiver);
+					}
+					else
+					{
+						pb.Extinguish();
+					}
+				}
+			}
 		}
 
 		// Token: 0x06000196 RID: 406 RVA: 0x000096C9 File Offset: 0x000078C9
@@ -64,23 +81,28 @@ namespace PPGT.Syncing
 			{
 				if (this.m_Initialized && LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 				{
-					if (!ModUtils.Approximately(this.m_LastTemperature, this.NetworkPhysicalObject.PhysicalBehaviour.Temperature, 0.1f) || !ModUtils.Approximately(this.m_LastCharge, this.NetworkPhysicalObject.PhysicalBehaviour.Charge, 0.01f) || !ModUtils.Approximately(this.m_LastBurnIntensity, this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity, 0.01f))
+					PhysicalBehaviour pb = this.NetworkPhysicalObject.PhysicalBehaviour;
+					if (!ModUtils.Approximately(this.m_LastTemperature, pb.Temperature, 0.1f) || !ModUtils.Approximately(this.m_LastCharge, pb.Charge, 0.01f) || !ModUtils.Approximately(this.m_LastBurnIntensity, pb.BurnIntensity, 0.01f) || this.m_LastOnFire != pb.OnFire)
 					{
 						Packet packet = new Packet(PacketType.ObjectPhysProperties);
 						packet.Write(this.NetworkPhysicalObject.UniqueObject.ID);
-						packet.Write(this.NetworkPhysicalObject.PhysicalBehaviour.Temperature);
-						packet.Write(this.NetworkPhysicalObject.PhysicalBehaviour.Charge);
-						packet.Write(this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity);
+						packet.Write(pb.Temperature);
+						packet.Write(pb.Charge);
+						packet.Write(pb.BurnIntensity);
+						packet.Write(pb.OnFire);
 						packet.SendToEveryone(0, 1);
-						this.m_LastTemperature = this.NetworkPhysicalObject.PhysicalBehaviour.Temperature;
-						this.m_LastCharge = this.NetworkPhysicalObject.PhysicalBehaviour.Charge;
-						this.m_LastBurnIntensity = this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity;
+						this.m_LastTemperature = pb.Temperature;
+						this.m_LastCharge = pb.Charge;
+						this.m_LastBurnIntensity = pb.BurnIntensity;
+						this.m_LastOnFire = pb.OnFire;
 					}
 					yield return new WaitForSecondsRealtime(Settings.PropertiesPacketPerSecTime);
 				}
 				yield return null;
 			}
 		}
+
+		private bool m_LastOnFire;
 
 		// Token: 0x040000AA RID: 170
 		private bool m_Initialized;
