@@ -49,7 +49,9 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
+			bool hasJointOrLimb = this.GetComponent<Joint2D>() != null || this.GetComponent<LimbBehaviour>() != null;
 			bool shouldBeDynamic = this.NetworkPhysicalObject.IsMine
+				|| hasJointOrLimb
 				|| Time.unscaledTime < this.m_PredictiveWakeupUntil
 				|| Time.unscaledTime < this.m_SpawnGraceUntil;
 			if (shouldBeDynamic)
