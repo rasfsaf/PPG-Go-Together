@@ -1,48 +1,77 @@
-# Go Together (Dedicated Server Edition)
+# PPG Go Together
 
-Мультиплеерный мод для **People Playground**, переведённый с Steam P2P/Lobbies на выделенный кроссплатформенный сервер (.NET 8, Linux/Windows).
+Мультиплеерный мод для **People Playground**, работающий через собственный выделенный сервер (.NET 8, Linux / Windows) вместо Steam P2P и Steam Lobbies.
 
-## Структура проекта
+## Как это работает
 
-- `Shared/Protocol.cs` — общий бинарный протокол (`PacketType`, `ControlOp`, `RouteTarget`, `DeliveryMode`) для клиента и сервера.
-- `PPGT_Source/` — исходный код клиентского мода (`PPGT.dll`), без зависимости от `Facepunch.Steamworks`.
-- `BepInExLoader/` — плагин-обёртка для BepInEx 5 (`PPGT.BepInEx.dll`), загружающий `PPGT.dll`, совместимые моды из `CompiledModAssemblies/` и модуль оптимизации `PerformanceBooster` (лимит обломков, адаптивные итерации `Physics2D`, усыпление покоящихся тел; настраивается в `BepInEx/config/com.ppgt.together.cfg`).
-- `Installer/` — одноразовый установщик для друзей (`install.bat` + `install.ps1`).
-- `Server/` — выделенный ретранслятор и координатор комнат (`PPGT.Server`) под Linux x64 / Windows (`TCP` + `UDP` с авто-fallback на `TCP`).
-- `Mod.cs` и `mod.json` — манифест мода (проверка SHA256 по `hashes.txt` и метаданные).
-- `Tests/` — интеграционные тесты сервера, протокола и структуры мода.
-- `build.bat` / `build.ps1` — единая сборка клиента, BepInEx-загрузчика, установщика для друзей (`dist/PPGT-Friend-Installer.zip`), сервера под Linux/Windows и прогон тестов.
-- `deploy-server.ps1` — деплой и перезапуск `systemd`-демона `ppgt-server` на вашем сервере (`-SshHost <host>`).
+- **Клиент (`PPGT_Source/` → `PPGT.dll`)** — перехватывает спавн, физику, провода, курсоры, чат и состояние комнаты, отправляя бинарные пакеты на сервер вместо Steamworks.
+- **Загрузчик (`BepInExLoader/` → `PPGT.BepInEx.dll`)** — плагин для BepInEx 5, который загружает `PPGT.dll`, совместимые моды из `CompiledModAssemblies/` и модуль оптимизации `PerformanceBooster` (лимит обломков, адаптивные итерации `Physics2D`, усыпление покоящихся тел; настройки в `BepInEx/config/com.ppgt.together.cfg`).
+- **Общий протокол (`Shared/Protocol.cs`)** — единый бинарный формат пакетов (`PacketType`, `ControlOp`, `RouteTarget`, `DeliveryMode`) для клиента и сервера.
+- **Выделенный сервер (`Server/` → `PPGT.Server`)** — координатор комнат и ретранслятор трафика. Использует `TCP` для надёжных команд и `UDP` для быстрого обмена состоянием (с автоматическим fallback на `TCP`, если UDP заблокирован).
 
-## Сборка
+---
 
-Запустите `build.bat` или выполните:
+## Как играть (установка мода)
+
+1. Скачайте или соберите пакет установщика `PPGT-Friend-Installer.zip`.
+2. Распакуйте архив в любую папку и запустите **`install.bat`**.
+   - Скрипт автоматически закроет игру (если запущена), найдёт папку **People Playground** через Steam и установит `BepInEx 5` + плагин `PPG Together`.
+3. Запустите **People Playground** через Steam.
+4. В главном меню введите адрес сервера в формате `IP:Port` (по умолчанию `127.0.0.1:7777`) и нажмите **Play Together**:
+   - первый игрок создаёт комнату и становится хостом;
+   - остальные игроки по нажатию **Play Together** подключаются к ней.
+
+---
+
+## Как запустить сервер
+
+### Вариант 1: Локально на Windows
+1. Запустите **`Server/start-local-server.bat`** (или `start-local-server.bat` из собранного архива `dist/server-win-x64`).
+2. Скрипт запустит сервер на порту `7777` (TCP + UDP), при наличии прав администратора откроет порт в брандмауэре Windows и покажет локальный/внешний адрес для подключения.
+3. Для игры по интернету пробросьте порт `7777` (TCP + UDP) на роутере или используйте виртуальную локальную сеть (например, ZeroTier / Radmin VPN).
+
+### Вариант 2: Linux VPS / Docker
+Подробная инструкция по установке `systemd`-сервиса (`setup.sh`) и запуску в Docker (`docker-compose.yml`) находится в [`Server/README.md`](Server/README.md).
+
+---
+
+## Сборка из исходников
+
+### Требования
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
+- Visual Studio 2022 или Visual Studio Build Tools (MSBuild)
+- Установленная игра **People Playground**
+- `BepInEx 5` в папке `vendor/BepInEx/` и `0Harmony.dll` в `libs/`
+
+### Запуск сборки
+Запустите **`build.bat`** в корне проекта (или выполните в PowerShell):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File build.ps1 -SkipDistUpload
 ```
 
-> Перед первой сборкой поместите BepInEx 5 в `vendor/BepInEx/` и `0Harmony.dll` в `libs/` (или соберите через `PPGT_Source/PPGT.csproj`).
-
 Скрипт:
-1. Собирает `PPGT_Source/PPGT.csproj` (`Release`) в `PPGT.dll` и `BepInExLoader/PPGT.BepInEx.csproj` в `PPGT.BepInEx.dll`.
-2. Формирует пакет установщика для друзей `dist/PPGT-Friend-Installer.zip` (содержит `install.bat`, `BepInEx 5` и плагин `PPGT`).
-3. Копирует `BepInEx` и плагин в `People Playground/`.
-4. Публикует self-contained бинарники сервера для `linux-x64` и `win-x64` в `dist/`.
-5. Запускает интеграционные тесты (`dotnet test Tests/PPGT.SmokeTests.csproj`).
+1. Собирает клиент (`PPGT_Source/PPGT.csproj`) и BepInEx-загрузчик (`BepInExLoader/PPGT.BepInEx.csproj`).
+2. Формирует установщик для друзей `dist/PPGT-Friend-Installer.zip`.
+3. Копирует плагин и `BepInEx` в папку игры.
+4. Собирает self-contained серверы под `linux-x64` и `win-x64` в `dist/`.
+5. Запускает интеграционные тесты (`Tests/PPGT.SmokeTests.csproj`).
 
-## Установка у друга
+### Отдельный запуск тестов
+```powershell
+dotnet test Tests/PPGT.SmokeTests.csproj -c Release
+```
 
-1. Передайте другу архив `dist/PPGT-Friend-Installer.zip`.
-2. Распаковать архив и запустить `install.bat` — скрипт сам найдёт папку с **People Playground** и установит `BepInEx 5` и плагин.
+---
 
-## Запуск сервера
+## Структура репозитория
 
-- **Локально на Windows:** запустите `Server/start-local-server.bat` (или из собранного пакета `dist/server-win-x64/start-local-server.bat`).
-- **На Linux / Docker:** инструкции находятся в [`Server/README.md`](Server/README.md).
-
-## Использование в игре
-
-1. В главном меню игры введите адрес сервера в формате `IP:Port` (по умолчанию `127.0.0.1:7777`) и нажмите **Play Together**.
-2. Первый игрок автоматически создаёт комнату и становится хостом, остальные по нажатию **Play Together** подключаются к нему.
-3. Участники отображаются цветными слотами и цветными курсорами без привязки к Steam.
+- `PPGT_Source/` — исходный код клиентского мода.
+- `BepInExLoader/` — обёртка для BepInEx 5 и `PerformanceBooster`.
+- `Shared/` — общий бинарный протокол клиента и сервера.
+- `Server/` — выделенный сервер `PPGT.Server`, Docker/systemd-конфиги и `start-local-server.bat`.
+- `Installer/` — установщик мода для игроков (`install.bat` + `install.ps1`).
+- `Tests/` — интеграционные и smoke-тесты протокола и сервера.
+- `Resources/` — спрайты интерфейса мода.
+- `build.bat` / `build.ps1` — полная сборка проекта.
+- `deploy-server.ps1` — деплой собранного сервера на Linux по SSH (`-SshHost <host>`).
