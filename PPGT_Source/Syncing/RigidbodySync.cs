@@ -98,7 +98,7 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
+			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime * 1.35f, 0.02f);
 			float elapsed = Time.unscaledTime - this.m_ReceiveTime;
 			Vector2 nextPos;
 			float nextRot;
@@ -113,13 +113,13 @@ namespace PPGT.Syncing
 				nextVel = Vector2.Lerp(this.m_ReceivedVelocity, this.m_TargetVelocity, num);
 				nextAngVel = Mathf.Lerp(this.m_ReceivedAngularVelocity, this.m_TargetAngularVelocity, num);
 			}
-			else if (elapsed <= 0.25f)
+			else if (elapsed <= 0.20f)
 			{
-				// Velocity-based jitter & lag compensator: smoothly extrapolate instead of freezing on late packets
+				// Gentle velocity coasting on jitter without snapping
 				float overshoot = elapsed - interval;
-				float damping = Mathf.Clamp01(1f - overshoot * 4f);
-				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping);
-				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping);
+				float damping = Mathf.Clamp01(1f - overshoot * 5f);
+				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping * 0.5f);
+				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping * 0.5f);
 				nextVel = this.m_TargetVelocity * damping;
 				nextAngVel = this.m_TargetAngularVelocity * damping;
 			}
@@ -165,7 +165,7 @@ namespace PPGT.Syncing
 				return;
 			}
 			Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
-			if (Time.unscaledTime - this.m_ReceiveTime > Settings.ObjectsPacketPerSecTime && rb != null)
+			if (rb != null)
 			{
 				this.m_ReceivedPosition = rb.position;
 				this.m_ReceivedVelocity = rb.velocity;

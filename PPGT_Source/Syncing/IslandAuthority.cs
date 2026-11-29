@@ -182,13 +182,13 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			uint myObjId = myNpo.UniqueObject.ID;
+			int rootKey = myNpo.transform.root.gameObject.GetInstanceID();
 			float now = Time.unscaledTime;
-			if (ClaimCooldowns.TryGetValue(myObjId, out float nextAllowed) && now < nextAllowed)
+			if (ClaimCooldowns.TryGetValue((uint)rootKey, out float nextAllowed) && now < nextAllowed)
 			{
 				return;
 			}
-			ClaimCooldowns[myObjId] = now + 0.15f;
+			ClaimCooldowns[(uint)rootKey] = now + 0.30f;
 
 			float lookaheadSec = Mathf.Clamp(NetworkClient.PingMs * 0.001f + 0.06f, 0.06f, 0.25f);
 			Vector2 displacement = rb.velocity * lookaheadSec + 0.5f * Physics2D.gravity * (rb.gravityScale * lookaheadSec * lookaheadSec);
@@ -266,6 +266,13 @@ namespace PPGT.Syncing
 				List<uint> mergeIds = CollectConnectedIslandIds(mergeRoots, ref maxEpoch);
 				if (mergeIds.Count > 1)
 				{
+					for (int i = 0; i < mergeRoots.Count; i++)
+					{
+						if (mergeRoots[i] != null)
+						{
+							ClaimCooldowns[(uint)mergeRoots[i].transform.root.gameObject.GetInstanceID()] = now + 0.35f;
+						}
+					}
 					ClaimObjects(mergeIds, maxEpoch, assignToBestIfUnowned: false);
 				}
 			}

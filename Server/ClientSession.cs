@@ -50,7 +50,7 @@ public sealed class ClientSession : IAsyncDisposable
 		}
 		float effectiveFps = Math.Max(1f, EmaFps - 1.5f * FpsJitter);
 		float loadFactor = 1f + 0.015f * ActiveBodies;
-		float rttPenalty = Math.Min(0.4f, RttMs * 0.001f);
+		float rttPenalty = Math.Min(0.75f, RttMs * 0.004f);
 		return (effectiveFps / loadFactor) * (1f - rttPenalty);
 	}
 
