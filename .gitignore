@@ -8,6 +8,8 @@ vendor/
 *.exe
 *.pdb
 *.zip
+!PPGT-Friend-Installer.zip
+!PPGT-Server-win-x64.zip
 *.nupkg
 hashes.txt
 

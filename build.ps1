@@ -193,7 +193,8 @@ $InstallerZip = Join-Path $Root "dist\PPGT-Friend-Installer.zip"
 if (Test-Path $InstallerZip) { Remove-Item $InstallerZip -Force }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 [System.IO.Compression.ZipFile]::CreateFromDirectory($InstallerDist, $InstallerZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
-Write-Host "Staged Friend Installer: $InstallerZip" -ForegroundColor Green
+Copy-Item $InstallerZip (Join-Path $Root "PPGT-Friend-Installer.zip") -Force
+Write-Host "Staged Friend Installer: $InstallerZip (and root PPGT-Friend-Installer.zip)" -ForegroundColor Green
 
 if (-not $SkipDistUpload -and -not [string]::IsNullOrWhiteSpace($DistSshTarget)) {
     Write-Host "`n=== 3C. UPLOAD INSTALLER TO SERVER ($DistSshTarget) ===" -ForegroundColor Cyan
@@ -264,7 +265,11 @@ if (-not $SkipServerPublish) {
     Copy-Item (Join-Path $Root "Server\start-local-server.bat") $WinServerDist -Force
     Copy-Item (Join-Path $Root "Server\start-local-server.ps1") $WinServerDist -Force
     Copy-Item (Join-Path $Root "Server\README.md") $WinServerDist -Force
-    Write-Host "Published Windows local server capsule to $WinServerDist" -ForegroundColor Green
+    $RootWinServerZip = Join-Path $Root "PPGT-Server-win-x64.zip"
+    if (Test-Path $RootWinServerZip) { Remove-Item $RootWinServerZip -Force }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($WinServerDist, $RootWinServerZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    Write-Host "Published Windows local server capsule to $WinServerDist (and root PPGT-Server-win-x64.zip)" -ForegroundColor Green
 }
 
 if (-not $SkipTests) {

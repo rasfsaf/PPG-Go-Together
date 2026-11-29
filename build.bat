@@ -9,4 +9,4 @@ if %ERRORLEVEL% NEQ 0 (
 )
 echo.
 echo [OK] Build finished successfully.
-pause
+if not "%PPGT_NO_PAUSE%"=="1" pause

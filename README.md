@@ -2,9 +2,9 @@
 
 Мультиплеерный мод для **People Playground**, работающий через собственный выделенный сервер (.NET 8, Linux / Windows) вместо Steam P2P и Steam Lobbies.
 
-## Готовый релиз (для игроков)
+## Готовые архивы (в корне и в Releases)
 
-Не нужно ничего собирать вручную — скачайте готовый ZIP из раздела **[Releases](https://github.com/rasfsaf/PPG-Go-Together/releases/latest)**:
+Не нужно ничего собирать вручную — готовые ZIP-архивы лежат прямо в **корне репозитория** (и в разделе **[Releases](https://github.com/rasfsaf/PPG-Go-Together/releases/latest)**):
 - **`PPGT-Friend-Installer.zip`** — готовый мод + BepInEx 5 (`install.bat` внутри).
 - **`PPGT-Server-win-x64.zip`** — готовый выделенный сервер для Windows (`start-local-server.bat` внутри).
 
