@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 Write-Host '=============================================' -ForegroundColor Cyan
-Write-Host '  Go Together v2.0.0 (Dedicated Server)' -ForegroundColor Cyan
+Write-Host '  PPG Go Together v2.0.0' -ForegroundColor Cyan
 Write-Host '  BepInEx 5 + Mod Installer' -ForegroundColor Cyan
 Write-Host '=============================================' -ForegroundColor Cyan
 Write-Host ''
@@ -27,14 +27,14 @@ function Find-PeoplePlaygroundDir {
             if (-not $steamPath) { $steamPath = $props.InstallPath }
             if ($steamPath) {
                 $steamPath = $steamPath -replace '/', '\'
-                $candidates.Add((Join-Path $steamPath 'steamapps\common\People Playground'))
-                $vdf = Join-Path $steamPath 'steamapps\libraryfolders.vdf'
+                $candidates.Add([System.IO.Path]::Combine($steamPath, 'steamapps\common\People Playground'))
+                $vdf = [System.IO.Path]::Combine($steamPath, 'steamapps\libraryfolders.vdf')
                 if (Test-Path $vdf) {
                     $lines = Get-Content $vdf -ErrorAction SilentlyContinue
                     foreach ($line in $lines) {
                         if ($line -match '"path"\s+"([^"]+)"') {
                             $libPath = $Matches[1] -replace '\\\\', '\'
-                            $candidates.Add((Join-Path $libPath 'steamapps\common\People Playground'))
+                            $candidates.Add([System.IO.Path]::Combine($libPath, 'steamapps\common\People Playground'))
                         }
                     }
                 }
@@ -43,9 +43,13 @@ function Find-PeoplePlaygroundDir {
     }
 
     foreach ($c in ($candidates | Select-Object -Unique)) {
-        if ($c -and (Test-Path (Join-Path $c 'People Playground.exe'))) {
-            return $c
-        }
+        if (-not $c) { continue }
+        try {
+            $exePath = [System.IO.Path]::Combine($c, 'People Playground.exe')
+            if (Test-Path $exePath -ErrorAction SilentlyContinue) {
+                return $c
+            }
+        } catch { }
     }
     return $null
 }
