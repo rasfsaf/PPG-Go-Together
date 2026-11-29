@@ -181,7 +181,7 @@ namespace PPGT
 		[HarmonyPostfix]
 		private static void PostfixDragOnSelect()
 		{
-			if (LobbyManager.LobbyIsExists && !LobbyManager.IsHost && Settings.CanDragObjects)
+			if (LobbyManager.LobbyIsExists && (LobbyManager.IsHost || Settings.CanDragObjects))
 			{
 				DraggingSync.BeginGlobalDrag();
 			}

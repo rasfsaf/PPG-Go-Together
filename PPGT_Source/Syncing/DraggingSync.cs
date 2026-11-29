@@ -24,7 +24,7 @@ namespace PPGT.Syncing
 
 		internal static void BeginGlobalDrag()
 		{
-			if (!LobbyManager.LobbyIsExists || LobbyManager.IsHost || !Settings.CanDragObjects)
+			if (!LobbyManager.LobbyIsExists || (!LobbyManager.IsHost && !Settings.CanDragObjects))
 			{
 				return;
 			}
