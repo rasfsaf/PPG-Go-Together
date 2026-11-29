@@ -158,10 +158,12 @@ namespace PPGT.Syncing
 			}
 			else
 			{
-				float gain = Mathf.Min(12f, 0.35f / Mathf.Max(Time.fixedDeltaTime, 0.001f));
+				float dt = Mathf.Max(Time.fixedDeltaTime, 0.001f);
+				float gain = Mathf.Min(25f, 0.6f / dt);
 				Vector2 posCorrectionVel = (nextPos - rb.position) * gain;
+				Vector2 gravityComp = -Physics2D.gravity * (rb.gravityScale * dt);
 				float rotDiff = Mathf.DeltaAngle(rb.rotation, nextRot);
-				rb.velocity = nextVel + posCorrectionVel;
+				rb.velocity = nextVel + posCorrectionVel + gravityComp;
 				rb.angularVelocity = nextAngVel + rotDiff * gain;
 			}
 		}

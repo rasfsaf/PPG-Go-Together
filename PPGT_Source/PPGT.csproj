@@ -120,6 +120,7 @@
     <Compile Include="PacketSystem\Handlers\EnvironmentalSettingsHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ExplosiveArmedHandler.cs" />
     <Compile Include="PacketSystem\Handlers\ExplosiveExplodeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\FirearmShootHandler.cs" />
     <Compile Include="PacketSystem\Handlers\GameSettingsHandler.cs" />
     <Compile Include="PacketSystem\Handlers\HideContraptionOutlineHandler.cs" />
     <Compile Include="PacketSystem\Handlers\HoverDestroyHandler.cs" />

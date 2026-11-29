@@ -1088,7 +1088,7 @@ namespace PPGT
 				packet.Write(limbSync.UniqueObject.ID);
 				packet.Write(vector);
 				packet.Write(direction);
-				packet.SendToEveryone(1);
+				packet.SendToEveryone(0, 1);
 			}
 		}
 
@@ -1704,6 +1704,52 @@ namespace PPGT
 		private static void Prefix(SettingCategory cat)
 		{
 			Patcher.ActiveSettingCategory = cat;
+		}
+
+		private static int _remoteFirearmDepth;
+
+		internal static bool IsApplyingRemoteFirearmShoot => _remoteFirearmDepth > 0;
+
+		internal static IDisposable BeginRemoteFirearmScope()
+		{
+			_remoteFirearmDepth++;
+			return new RemoteFirearmScope();
+		}
+
+		private sealed class RemoteFirearmScope : IDisposable
+		{
+			private bool _disposed;
+			public void Dispose()
+			{
+				if (!_disposed)
+				{
+					_disposed = true;
+					if (_remoteFirearmDepth > 0) _remoteFirearmDepth--;
+				}
+			}
+		}
+
+		[HarmonyPatch(typeof(FirearmBehaviour), "Shoot")]
+		[HarmonyPrefix]
+		private static bool PrefixFirearmShoot(FirearmBehaviour __instance)
+		{
+			if (!LobbyManager.LobbyIsExists || IsApplyingRemoteFirearmShoot || __instance == null)
+			{
+				return true;
+			}
+			NetworkPhysicalObject npo = __instance.GetComponent<NetworkPhysicalObject>() ?? __instance.GetComponentInParent<NetworkPhysicalObject>();
+			if (npo == null || npo.UniqueObject == null)
+			{
+				return true;
+			}
+			if (npo.IsMine)
+			{
+				Packet packet = new Packet(PacketType.FirearmShoot);
+				packet.Write(npo.UniqueObject.ID);
+				packet.SendToEveryone(1);
+				return true;
+			}
+			return false;
 		}
 
 		private static int _remoteFireDepth;

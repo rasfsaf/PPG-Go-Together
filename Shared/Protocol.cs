@@ -83,7 +83,8 @@ namespace PPGT.PacketSystem
 		PlayerProfile = 74,
 		CreateSliderWire = 75,
 		ObjectEmpHit = 76,
-		ObjectExtinguish = 77
+		ObjectExtinguish = 77,
+		FirearmShoot = 78
 	}
 }
 

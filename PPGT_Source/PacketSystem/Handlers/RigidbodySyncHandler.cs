@@ -26,7 +26,7 @@ namespace PPGT.PacketSystem.Handlers
 			float num2 = packet.ReadFloat();
 			float num3 = packet.ReadFloat();
 			NetworkPhysicalObject networkPhysicalObject;
-			if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject))
+			if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject) && !networkPhysicalObject.IsMine)
 			{
 				networkPhysicalObject.RigidbodySync.Receive(vector, vector2, num2, num3);
 			}
