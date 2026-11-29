@@ -23,6 +23,46 @@ namespace PPGT.Syncing
 			}
 		}
 
+		private float m_PredictiveWakeupUntil;
+
+		internal void TriggerPredictiveWakeup(float durationSec = 0.12f)
+		{
+			float until = Time.unscaledTime + durationSec;
+			if (until > this.m_PredictiveWakeupUntil)
+			{
+				this.m_PredictiveWakeupUntil = until;
+			}
+			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
+				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
+				: null;
+			if (rb != null && rb.bodyType == RigidbodyType2D.Kinematic && this.GetComponent<FreezeBehaviour>() == null)
+			{
+				rb.bodyType = RigidbodyType2D.Dynamic;
+				rb.WakeUp();
+			}
+		}
+
+		private void SyncProxyBodyType(Rigidbody2D rb)
+		{
+			if (rb == null || rb.bodyType == RigidbodyType2D.Static || this.GetComponent<FreezeBehaviour>() != null)
+			{
+				return;
+			}
+			bool shouldBeDynamic = this.NetworkPhysicalObject.IsMine || Time.unscaledTime < this.m_PredictiveWakeupUntil;
+			if (shouldBeDynamic)
+			{
+				if (rb.bodyType == RigidbodyType2D.Kinematic)
+				{
+					rb.bodyType = RigidbodyType2D.Dynamic;
+					rb.WakeUp();
+				}
+			}
+			else if (rb.bodyType == RigidbodyType2D.Dynamic)
+			{
+				rb.bodyType = RigidbodyType2D.Kinematic;
+			}
+		}
+
 		private void FixedUpdate()
 		{
 			if (!this.m_Initialized || Global.main.Paused)
@@ -35,6 +75,8 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
+
+			this.SyncProxyBodyType(rb);
 
 			if (this.NetworkPhysicalObject.IsMine)
 			{
@@ -86,7 +128,7 @@ namespace PPGT.Syncing
 				nextAngVel = 0f;
 			}
 
-			if (elapsed <= 0.25f && rb.IsSleeping())
+			if (elapsed <= 0.25f && rb.bodyType == RigidbodyType2D.Dynamic && rb.IsSleeping())
 			{
 				rb.WakeUp();
 			}
@@ -143,12 +185,26 @@ namespace PPGT.Syncing
 		internal void StartPacketSending()
 		{
 			this.m_SendTimer = Settings.ObjectsPacketPerSecTime;
+			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
+				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
+				: null;
+			if (rb != null)
+			{
+				this.SyncProxyBodyType(rb);
+			}
 		}
 
 		internal void StopPacketSending()
 		{
 			this.m_WasMoving = false;
 			this.m_SendTimer = 0f;
+			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
+				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
+				: null;
+			if (rb != null)
+			{
+				this.SyncProxyBodyType(rb);
+			}
 		}
 
 		internal void SendImmediateReliable()

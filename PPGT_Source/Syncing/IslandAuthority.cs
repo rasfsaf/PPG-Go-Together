@@ -190,14 +190,17 @@ namespace PPGT.Syncing
 			}
 			ClaimCooldowns[myObjId] = now + 0.15f;
 
-			float lookaheadSec = Mathf.Clamp(NetworkClient.PingMs * 0.001f + 0.05f, 0.05f, 0.25f);
-			Vector2 center = rb.worldCenterOfMass + rb.velocity * (lookaheadSec * 0.5f);
-			Vector2 size = new Vector2(
-				Mathf.Abs(rb.velocity.x) * lookaheadSec + 1.2f,
-				Mathf.Abs(rb.velocity.y) * lookaheadSec + 1.2f
-			);
+			float lookaheadSec = Mathf.Clamp(NetworkClient.PingMs * 0.001f + 0.06f, 0.06f, 0.25f);
+			Vector2 displacement = rb.velocity * lookaheadSec + 0.5f * Physics2D.gravity * (rb.gravityScale * lookaheadSec * lookaheadSec);
+			float distance = displacement.magnitude;
+			if (distance < 0.05f)
+			{
+				return;
+			}
 
-			Collider2D[] hits = Physics2D.OverlapBoxAll(center, size, 0f);
+			Vector2 direction = displacement / distance;
+			Vector2 boxSize = new Vector2(1.0f, 1.0f);
+			RaycastHit2D[] hits = Physics2D.BoxCastAll(rb.worldCenterOfMass, boxSize, 0f, direction, distance + 0.35f);
 			if (hits == null || hits.Length == 0)
 			{
 				return;
@@ -210,7 +213,7 @@ namespace PPGT.Syncing
 
 			for (int i = 0; i < hits.Length; i++)
 			{
-				Collider2D col = hits[i];
+				Collider2D col = hits[i].collider;
 				if (col == null) continue;
 				NetworkPhysicalObject other = col.GetComponentInParent<NetworkPhysicalObject>();
 				if (other == null || other.IsMine || other.UniqueObject == null || other.UniqueObject.ID == 0U)
@@ -222,6 +225,12 @@ namespace PPGT.Syncing
 				if (otherOwner == myId)
 				{
 					continue;
+				}
+
+				// Predictive Wakeup: switch approaching foreign Kinematic proxy to Dynamic for ~120ms before contact
+				if (other.RigidbodySync != null)
+				{
+					other.RigidbodySync.TriggerPredictiveWakeup(0.12f);
 				}
 
 				float otherScore = GetPlayerScore(otherOwner);
