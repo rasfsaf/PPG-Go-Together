@@ -1123,23 +1123,29 @@ namespace PPGT
 		{
 			if (__state)
 			{
-				UniqueObject.EndScope();
-				ContraptionChunkBuilder.SendContraption(objectStates, newOrigin, flipped, ContraptionChunkBuilder.PendingOutgoingBaseId);
-				if (__result != null)
+				try
 				{
-					for (int i = 0; i < __result.Length; i++)
+					if (__result != null)
 					{
-						if (__result[i] != null)
+						for (int i = 0; i < __result.Length; i++)
 						{
-							SyncCore.EnsureSyncable(__result[i]);
-							TransformSync transformSync;
-							if (__result[i].TryGetComponent<TransformSync>(out transformSync))
+							if (__result[i] != null)
 							{
-								transformSync.ForcedSend();
+								SyncCore.EnsureSyncable(__result[i]);
+								TransformSync transformSync;
+								if (__result[i].TryGetComponent<TransformSync>(out transformSync))
+								{
+									transformSync.ForcedSend();
+								}
 							}
 						}
 					}
 				}
+				finally
+				{
+					UniqueObject.EndScope();
+				}
+				ContraptionChunkBuilder.SendContraption(objectStates, newOrigin, flipped, ContraptionChunkBuilder.PendingOutgoingBaseId);
 			}
 		}
 
