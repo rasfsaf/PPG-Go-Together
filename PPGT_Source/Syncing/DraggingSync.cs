@@ -24,7 +24,7 @@ namespace PPGT.Syncing
 
 		internal static void BeginGlobalDrag()
 		{
-			if (!LobbyManager.LobbyIsExists || (!LobbyManager.IsHost && !Settings.CanDragObjects))
+			if (!LobbyManager.LobbyIsExists || LobbyManager.IsHost || !Settings.CanDragObjects)
 			{
 				return;
 			}
@@ -86,27 +86,15 @@ namespace PPGT.Syncing
 				}
 			}
 
-			List<uint> draggedIds = new List<uint>();
-			uint maxEpoch = 0;
 			foreach (DraggingSync target in s_ActiveTargets)
 			{
 				if (target != null && target.NetworkPhysicalObject != null && target.NetworkPhysicalObject.UniqueObject != null)
 				{
-					uint objId = target.NetworkPhysicalObject.UniqueObject.ID;
 					Packet packet = new Packet(PacketType.StartObjectDragging);
-					packet.Write(objId);
+					packet.Write(target.NetworkPhysicalObject.UniqueObject.ID);
 					packet.SendToEveryone(1);
 					target.NetworkPhysicalObject.IsMine = true;
-					draggedIds.Add(objId);
-					if (target.NetworkPhysicalObject.AuthorityEpoch > maxEpoch)
-					{
-						maxEpoch = target.NetworkPhysicalObject.AuthorityEpoch;
-					}
 				}
-			}
-			if (draggedIds.Count > 0)
-			{
-				IslandAuthority.ClaimObjects(draggedIds, maxEpoch, assignToBestIfUnowned: false);
 			}
 		}
 

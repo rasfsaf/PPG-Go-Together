@@ -341,14 +341,6 @@ namespace PPGT.LobbySystem
 						PPGT.UI.DialogBox.Show(new PPGT.UI.DialogBox.Message("Kicked", reason, null, null));
 						break;
 					}
-
-					case ControlOp.S2C_IslandAuthority:
-						IslandAuthority.HandleIslandAuthority(r);
-						break;
-
-					case ControlOp.S2C_BalancerScores:
-						IslandAuthority.HandleBalancerScores(r);
-						break;
 				}
 			}
 		}

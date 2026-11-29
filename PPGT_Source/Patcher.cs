@@ -42,23 +42,6 @@ namespace PPGT
 		// (set) Token: 0x0600005F RID: 95 RVA: 0x00003B89 File Offset: 0x00001D89
 		internal static SettingCategory ActiveSettingCategory { get; private set; }
 
-		private static bool IsObjectOwner(Component component)
-		{
-			if (!LobbyManager.LobbyIsExists)
-			{
-				return true;
-			}
-			if (component != null)
-			{
-				NetworkPhysicalObject npo = component.GetComponent<NetworkPhysicalObject>() ?? component.GetComponentInParent<NetworkPhysicalObject>();
-				if (npo != null)
-				{
-					return npo.IsMine;
-				}
-			}
-			return LobbyManager.IsHost;
-		}
-
 		// Token: 0x06000060 RID: 96 RVA: 0x00003B94 File Offset: 0x00001D94
 		internal static bool TryPatch(out string err)
 		{
@@ -181,7 +164,7 @@ namespace PPGT
 		[HarmonyPostfix]
 		private static void PostfixDragOnSelect()
 		{
-			if (LobbyManager.LobbyIsExists && (LobbyManager.IsHost || Settings.CanDragObjects))
+			if (LobbyManager.LobbyIsExists && !LobbyManager.IsHost && Settings.CanDragObjects)
 			{
 				DraggingSync.BeginGlobalDrag();
 			}
@@ -393,33 +376,33 @@ namespace PPGT
 		// Token: 0x06000074 RID: 116 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DestroyableBehaviour), "Update")]
 		[HarmonyPrefix]
-		private static bool Prefix10(DestroyableBehaviour __instance)
+		private static bool Prefix10()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x06000075 RID: 117 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DestroyableBehaviour), "EvaluateCollision")]
 		[HarmonyPrefix]
-		private static bool Prefix11(DestroyableBehaviour __instance)
+		private static bool Prefix11()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x06000076 RID: 118 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DestroyableBehaviour), "OnFragmentHit")]
 		[HarmonyPrefix]
-		private static bool Prefix12(DestroyableBehaviour __instance)
+		private static bool Prefix12()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x06000077 RID: 119 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DestroyableBehaviour), "Shot")]
 		[HarmonyPrefix]
-		private static bool Prefix13(DestroyableBehaviour __instance)
+		private static bool Prefix13()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x06000078 RID: 120 RVA: 0x0000419C File Offset: 0x0000239C
@@ -427,7 +410,7 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static void Prefix(DestroyableBehaviour __instance, GameObject createdDebris)
 		{
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
 				uint baseId = UniqueObject.BeginScope(13U);
 				try
@@ -456,41 +439,41 @@ namespace PPGT
 		// Token: 0x06000079 RID: 121 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(ExplosiveBehaviour), "Use")]
 		[HarmonyPrefix]
-		private static bool Prefix14(ExplosiveBehaviour __instance)
+		private static bool Prefix14()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600007A RID: 122 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(ExplosiveBehaviour), "FixedUpdate")]
 		[HarmonyPrefix]
-		private static bool Prefix15(ExplosiveBehaviour __instance)
+		private static bool Prefix15()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600007B RID: 123 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(ExplosiveBehaviour), "Shot")]
 		[HarmonyPrefix]
-		private static bool Prefix16(ExplosiveBehaviour __instance)
+		private static bool Prefix16()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600007C RID: 124 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(ExplosiveBehaviour), "OnCollisionEnter2D")]
 		[HarmonyPrefix]
-		private static bool Prefix17(ExplosiveBehaviour __instance)
+		private static bool Prefix17()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600007D RID: 125 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(ExplosiveBehaviour), "OnFragmentHit")]
 		[HarmonyPrefix]
-		private static bool Prefix18(ExplosiveBehaviour __instance)
+		private static bool Prefix18()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600007E RID: 126 RVA: 0x000041E0 File Offset: 0x000023E0
@@ -505,7 +488,7 @@ namespace PPGT
 			__instance.OnExplode.AddListener(delegate
 			{
 				UniqueObject uniqueObject;
-				if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
+				if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
 				{
 					Packet packet = new Packet(PacketType.ExplosiveExplode);
 					packet.Write(uniqueObject.ID);
@@ -520,7 +503,7 @@ namespace PPGT
 			__instance.OnArm.AddListener(delegate
 			{
 				UniqueObject uniqueObject2;
-				if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject2))
+				if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject2))
 				{
 					Packet packet2 = new Packet(PacketType.ExplosiveArmed);
 					packet2.Write(uniqueObject2.ID);
@@ -1021,49 +1004,49 @@ namespace PPGT
 		// Token: 0x0600009D RID: 157 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(LimbBehaviour), "Damage")]
 		[HarmonyPrefix]
-		private static bool Prefix29(LimbBehaviour __instance)
+		private static bool Prefix29()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600009E RID: 158 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(LimbBehaviour), "Shot")]
 		[HarmonyPrefix]
-		private static bool Prefix7(LimbBehaviour __instance)
+		private static bool Prefix7()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x0600009F RID: 159 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(LimbBehaviour), "ExitShot")]
 		[HarmonyPrefix]
-		private static bool Prefix6(LimbBehaviour __instance)
+		private static bool Prefix6()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000A0 RID: 160 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(CirculationBehaviour), "Shot")]
 		[HarmonyPrefix]
-		private static bool Prefix8(CirculationBehaviour __instance)
+		private static bool Prefix8()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000A1 RID: 161 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(CirculationBehaviour), "ExitShot")]
 		[HarmonyPrefix]
-		private static bool Prefix9(CirculationBehaviour __instance)
+		private static bool Prefix9()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000A2 RID: 162 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(SkinMaterialHandler), "AddDamagePoint")]
 		[HarmonyPrefix]
-		private static bool Prefix0(SkinMaterialHandler __instance)
+		private static bool Prefix0()
 		{
-			return IsObjectOwner(__instance) || PPGT.PacketSystem.Handlers.SkinDamageHandler.ApplyingRemoteSkinDamage;
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost || PPGT.PacketSystem.Handlers.SkinDamageHandler.ApplyingRemoteSkinDamage;
 		}
 
 		// Token: 0x060000A3 RID: 163 RVA: 0x0000480C File Offset: 0x00002A0C
@@ -1072,7 +1055,7 @@ namespace PPGT
 		private static void Postfix(SkinMaterialHandler __instance, DamageType type, Vector2 globalPosition, float intensity)
 		{
 			UniqueObject uniqueObject;
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
 			{
 				Packet packet = new Packet(PacketType.SkinDamage);
 				Vector2 vector = __instance.transform.InverseTransformPoint(globalPosition);
@@ -1087,9 +1070,9 @@ namespace PPGT
 		// Token: 0x060000A4 RID: 164 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(CirculationBehaviour), "CreateBleedingParticle")]
 		[HarmonyPrefix]
-		private static bool Prefix1(CirculationBehaviour __instance)
+		private static bool Prefix1()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000A5 RID: 165 RVA: 0x00004878 File Offset: 0x00002A78
@@ -1098,7 +1081,7 @@ namespace PPGT
 		private static void Postfix(CirculationBehaviour __instance, Vector2 worldPosition, Vector2 direction)
 		{
 			LimbSync limbSync;
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<LimbSync>(out limbSync))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<LimbSync>(out limbSync))
 			{
 				Packet packet = new Packet(PacketType.BleedingParticle);
 				Vector2 vector = __instance.Limb.PhysicalBehaviour.spriteRenderer.bounds.ClosestPoint(worldPosition);
@@ -1390,33 +1373,33 @@ namespace PPGT
 		// Token: 0x060000AF RID: 175 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DamagableMachineryBehaviour), "Shot")]
 		[HarmonyPrefix]
-		private static bool Prefix19(DamagableMachineryBehaviour __instance)
+		private static bool Prefix19()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B0 RID: 176 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DamagableMachineryBehaviour), "Stabbed")]
 		[HarmonyPrefix]
-		private static bool Prefix20(DamagableMachineryBehaviour __instance)
+		private static bool Prefix20()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B1 RID: 177 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DamagableMachineryBehaviour), "OnFragmentHit")]
 		[HarmonyPrefix]
-		private static bool Prefix21(DamagableMachineryBehaviour __instance)
+		private static bool Prefix21()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B2 RID: 178 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DamagableMachineryBehaviour), "Break")]
 		[HarmonyPrefix]
-		private static bool Prefix22(DamagableMachineryBehaviour __instance)
+		private static bool Prefix22()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		private static uint s_LastEmpFrame;
@@ -1445,7 +1428,7 @@ namespace PPGT
 			{
 				return true;
 			}
-			if (!IsObjectOwner(__instance))
+			if (!LobbyManager.IsHost)
 			{
 				return false;
 			}
@@ -1474,9 +1457,9 @@ namespace PPGT
 		// Token: 0x060000B4 RID: 180 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(DamagableMachineryBehaviour), "FixedUpdate")]
 		[HarmonyPrefix]
-		private static bool Prefix24(DamagableMachineryBehaviour __instance)
+		private static bool Prefix24()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B5 RID: 181 RVA: 0x00004D68 File Offset: 0x00002F68
@@ -1485,7 +1468,7 @@ namespace PPGT
 		private static void Prefix(DamagableMachineryBehaviour __instance)
 		{
 			UniqueObject uniqueObject;
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject))
 			{
 				Packet packet = new Packet(PacketType.MachineryDestroy);
 				packet.Write(uniqueObject.ID);
@@ -1496,25 +1479,25 @@ namespace PPGT
 		// Token: 0x060000B6 RID: 182 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(PhysicalBehaviour), "HandleStabbing")]
 		[HarmonyPrefix]
-		private static bool Prefix25(PhysicalBehaviour __instance)
+		private static bool Prefix25()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B7 RID: 183 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(PhysicalBehaviour), "DoStab")]
 		[HarmonyPrefix]
-		private static bool Prefix26(PhysicalBehaviour __instance)
+		private static bool Prefix26()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B8 RID: 184 RVA: 0x0000418A File Offset: 0x0000238A
 		[HarmonyPatch(typeof(PhysicalBehaviour), "HandleStabRelease")]
 		[HarmonyPrefix]
-		private static bool Prefix27(PhysicalBehaviour __instance)
+		private static bool Prefix27()
 		{
-			return IsObjectOwner(__instance);
+			return !LobbyManager.LobbyIsExists || LobbyManager.IsHost;
 		}
 
 		// Token: 0x060000B9 RID: 185 RVA: 0x00004DA8 File Offset: 0x00002FA8
@@ -1524,7 +1507,7 @@ namespace PPGT
 		{
 			UniqueObject uniqueObject;
 			UniqueObject uniqueObject2;
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject) && other.TryGetComponent<UniqueObject>(out uniqueObject2))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject) && other.TryGetComponent<UniqueObject>(out uniqueObject2))
 			{
 				Packet packet = new Packet(PacketType.Stabbed);
 				packet.Write(uniqueObject.ID);
@@ -1545,7 +1528,7 @@ namespace PPGT
 		private static void Prefix(PhysicalBehaviour __instance, PhysicalBehaviour.Penetration penetration)
 		{
 			UniqueObject uniqueObject;
-			if (LobbyManager.LobbyIsExists && IsObjectOwner(__instance) && __instance.TryGetComponent<UniqueObject>(out uniqueObject) && __instance.penetrations.Contains(penetration))
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost && __instance.TryGetComponent<UniqueObject>(out uniqueObject) && __instance.penetrations.Contains(penetration))
 			{
 				Packet packet = new Packet(PacketType.UnStabbed);
 				packet.Write(uniqueObject.ID);
@@ -1722,11 +1705,11 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability)
 		{
-			if (!LobbyManager.LobbyIsExists)
+			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
 			{
 				return true;
 			}
-			if (IsObjectOwner(__instance))
+			if (LobbyManager.IsHost)
 			{
 				UniqueObject uniqueObject;
 				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))
@@ -1750,11 +1733,11 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability, Vector2 position)
 		{
-			if (!LobbyManager.LobbyIsExists)
+			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
 			{
 				return true;
 			}
-			if (IsObjectOwner(__instance))
+			if (LobbyManager.IsHost)
 			{
 				UniqueObject uniqueObject;
 				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))

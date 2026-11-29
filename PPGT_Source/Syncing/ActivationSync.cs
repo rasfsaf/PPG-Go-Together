@@ -13,8 +13,6 @@ namespace PPGT.Syncing
 	{
 		private static int _remoteDepth;
 		private static readonly HashSet<uint> ActiveContinuousIds = new HashSet<uint>();
-		private static int _lastEmitFrame = -1;
-		private static readonly HashSet<ulong> EmittedThisFrame = new HashSet<ulong>();
 
 		internal static bool IsApplyingRemote => _remoteDepth > 0;
 
@@ -28,8 +26,6 @@ namespace PPGT.Syncing
 		{
 			_remoteDepth = 0;
 			ActiveContinuousIds.Clear();
-			_lastEmitFrame = -1;
-			EmittedThisFrame.Clear();
 		}
 
 		internal static void EmitOnce(GameObject target, ushort channel = 0)
@@ -40,17 +36,6 @@ namespace PPGT.Syncing
 			}
 			UniqueObject uo = ResolveUniqueObject(target);
 			if (uo == null)
-			{
-				return;
-			}
-			int frame = Time.frameCount;
-			if (_lastEmitFrame != frame)
-			{
-				_lastEmitFrame = frame;
-				EmittedThisFrame.Clear();
-			}
-			ulong key = ((ulong)uo.ID << 16) | channel;
-			if (!EmittedThisFrame.Add(key))
 			{
 				return;
 			}
@@ -115,10 +100,7 @@ namespace PPGT.Syncing
 				{
 					Utils.Activations.SendOnce(act, pb);
 				}
-				else
-				{
-					go.SendMessage("Use", act, SendMessageOptions.DontRequireReceiver);
-				}
+				go.SendMessage("Use", act, SendMessageOptions.DontRequireReceiver);
 			}
 		}
 

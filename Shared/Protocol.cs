@@ -117,8 +117,6 @@ namespace PPGT.Protocol
 		C2S_SetMapRunning = 5,
 		C2S_KickPlayer = 6,
 		C2S_QuickJoin = 7,
-		C2S_ClientTelemetry = 8,
-		C2S_ClaimIsland = 9,
 
 		S2C_Welcome = 10,
 		S2C_Error = 11,
@@ -127,9 +125,7 @@ namespace PPGT.Protocol
 		S2C_HostChanged = 14,
 		S2C_Kicked = 15,
 		S2C_Pong = 16,
-		S2C_UdpAck = 17,
-		S2C_IslandAuthority = 18,
-		S2C_BalancerScores = 19
+		S2C_UdpAck = 17
 	}
 
 	public struct RoomMemberInfo

@@ -22,20 +22,11 @@ namespace PPGT.Syncing
 		// (set) Token: 0x0600015F RID: 351 RVA: 0x00008D56 File Offset: 0x00006F56
 		internal LimbBehaviour LimbBehavour { get; private set; }
 
-		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
-
-		private bool IsOwner()
-		{
-			if (!LobbyManager.LobbyIsExists) return true;
-			return this.NetworkPhysicalObject != null ? this.NetworkPhysicalObject.IsMine : LobbyManager.IsHost;
-		}
-
 		// Token: 0x06000160 RID: 352 RVA: 0x00008D60 File Offset: 0x00006F60
 		private void Awake()
 		{
 			this.UniqueObject = base.GetComponent<UniqueObject>();
 			this.LimbBehavour = base.GetComponent<LimbBehaviour>();
-			this.NetworkPhysicalObject = base.GetComponent<NetworkPhysicalObject>();
 			this.LimbBehavour.PhysicalBehaviour.OnDisintegration += delegate(object sender, EventArgs args)
 			{
 				Packet packet = new Packet(PacketType.LimbCrush);
@@ -63,7 +54,7 @@ namespace PPGT.Syncing
 				packet.Write(this.m_Broken);
 				packet.SendToEveryone(1);
 			}
-			if (LobbyManager.LobbyIsExists && !this.IsOwner())
+			if (LobbyManager.LobbyIsExists && !LobbyManager.IsHost)
 			{
 				this.LimbBehavour.Health = this.m_TargetHealth;
 				this.LimbBehavour.Numbness = this.m_TargetNumbness;
@@ -119,7 +110,7 @@ namespace PPGT.Syncing
 		{
 			for (;;)
 			{
-				if (LobbyManager.LobbyIsExists && this.IsOwner())
+				if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 				{
 					if (!ModUtils.Approximately(this.LimbBehavour.Health, this.m_LastHealth, 0.001f) || !ModUtils.Approximately(this.LimbBehavour.Numbness, this.m_LastNumbness, 0.001f) || !ModUtils.Approximately(this.LimbBehavour.CirculationBehaviour.BleedingRate, this.m_LastBleedingRate, 0.001f))
 					{

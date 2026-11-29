@@ -50,8 +50,6 @@ namespace PPGT
 			return (prefix << 28) | (nextSeq & 0x0FFFFFFFu);
 		}
 
-		internal static bool IsRemoteSpawning => UniqueObject.HasOverride;
-
 		internal static void BeginForcedScope(uint baseId)
 		{
 			UniqueObject.HasOverride = true;

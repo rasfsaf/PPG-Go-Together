@@ -23,51 +23,6 @@ namespace PPGT.Syncing
 			}
 		}
 
-		private float m_PredictiveWakeupUntil;
-		private float m_SpawnGraceUntil;
-
-		internal void TriggerPredictiveWakeup(float durationSec = 0.12f)
-		{
-			float until = Time.unscaledTime + durationSec;
-			if (until > this.m_PredictiveWakeupUntil)
-			{
-				this.m_PredictiveWakeupUntil = until;
-			}
-			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
-				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
-				: null;
-			if (rb != null && rb.bodyType == RigidbodyType2D.Kinematic && this.GetComponent<FreezeBehaviour>() == null)
-			{
-				rb.bodyType = RigidbodyType2D.Dynamic;
-				rb.WakeUp();
-			}
-		}
-
-		private void SyncProxyBodyType(Rigidbody2D rb)
-		{
-			if (rb == null || rb.bodyType == RigidbodyType2D.Static || this.GetComponent<FreezeBehaviour>() != null)
-			{
-				return;
-			}
-			bool hasJointOrLimb = this.GetComponent<Joint2D>() != null || this.GetComponent<LimbBehaviour>() != null;
-			bool shouldBeDynamic = this.NetworkPhysicalObject.IsMine
-				|| hasJointOrLimb
-				|| Time.unscaledTime < this.m_PredictiveWakeupUntil
-				|| Time.unscaledTime < this.m_SpawnGraceUntil;
-			if (shouldBeDynamic)
-			{
-				if (rb.bodyType == RigidbodyType2D.Kinematic)
-				{
-					rb.bodyType = RigidbodyType2D.Dynamic;
-					rb.WakeUp();
-				}
-			}
-			else if (rb.bodyType == RigidbodyType2D.Dynamic)
-			{
-				rb.bodyType = RigidbodyType2D.Kinematic;
-			}
-		}
-
 		private void FixedUpdate()
 		{
 			if (!this.m_Initialized || Global.main.Paused)
@@ -81,11 +36,8 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			this.SyncProxyBodyType(rb);
-
 			if (this.NetworkPhysicalObject.IsMine)
 			{
-				IslandAuthority.CheckLookaheadMerge(this.NetworkPhysicalObject, rb);
 				this.m_SendTimer += Time.fixedUnscaledDeltaTime;
 				if (this.m_SendTimer >= Settings.ObjectsPacketPerSecTime)
 				{
@@ -100,7 +52,7 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime * 1.35f, 0.02f);
+			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
 			float elapsed = Time.unscaledTime - this.m_ReceiveTime;
 			Vector2 nextPos;
 			float nextRot;
@@ -115,13 +67,13 @@ namespace PPGT.Syncing
 				nextVel = Vector2.Lerp(this.m_ReceivedVelocity, this.m_TargetVelocity, num);
 				nextAngVel = Mathf.Lerp(this.m_ReceivedAngularVelocity, this.m_TargetAngularVelocity, num);
 			}
-			else if (elapsed <= 0.20f)
+			else if (elapsed <= 0.25f)
 			{
-				// Gentle velocity coasting on jitter without snapping
+				// Velocity-based jitter & lag compensator: smoothly extrapolate instead of freezing on late packets
 				float overshoot = elapsed - interval;
-				float damping = Mathf.Clamp01(1f - overshoot * 5f);
-				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping * 0.5f);
-				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping * 0.5f);
+				float damping = Mathf.Clamp01(1f - overshoot * 4f);
+				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping);
+				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping);
 				nextVel = this.m_TargetVelocity * damping;
 				nextAngVel = this.m_TargetAngularVelocity * damping;
 			}
@@ -133,7 +85,7 @@ namespace PPGT.Syncing
 				nextAngVel = 0f;
 			}
 
-			if (elapsed <= 0.25f && rb.bodyType == RigidbodyType2D.Dynamic && rb.IsSleeping())
+			if (elapsed <= 0.25f && rb.IsSleeping())
 			{
 				rb.WakeUp();
 			}
@@ -156,7 +108,6 @@ namespace PPGT.Syncing
 			this.m_ReceivedVelocity = (this.m_TargetVelocity = (this.m_LastVelocity = rb.velocity));
 			this.m_ReceivedRotation = (this.m_TargetRotation = (this.m_LastRotation = rb.rotation));
 			this.m_ReceivedAngularVelocity = (this.m_TargetAngularVelocity = (this.m_LastAngularVelocity = rb.angularVelocity));
-			this.m_SpawnGraceUntil = Time.unscaledTime + 0.5f;
 			this.m_Initialized = true;
 		}
 
@@ -167,7 +118,7 @@ namespace PPGT.Syncing
 				return;
 			}
 			Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
-			if (rb != null)
+			if (Time.unscaledTime - this.m_ReceiveTime > Settings.ObjectsPacketPerSecTime && rb != null)
 			{
 				this.m_ReceivedPosition = rb.position;
 				this.m_ReceivedVelocity = rb.velocity;
@@ -191,26 +142,12 @@ namespace PPGT.Syncing
 		internal void StartPacketSending()
 		{
 			this.m_SendTimer = Settings.ObjectsPacketPerSecTime;
-			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
-				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
-				: null;
-			if (rb != null)
-			{
-				this.SyncProxyBodyType(rb);
-			}
 		}
 
 		internal void StopPacketSending()
 		{
 			this.m_WasMoving = false;
 			this.m_SendTimer = 0f;
-			Rigidbody2D rb = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.PhysicalBehaviour != null
-				? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody
-				: null;
-			if (rb != null)
-			{
-				this.SyncProxyBodyType(rb);
-			}
 		}
 
 		internal void SendImmediateReliable()

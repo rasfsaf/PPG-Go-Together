@@ -22,14 +22,11 @@ namespace PPGT.PacketSystem.Handlers
 			uint num = packet.ReadUInt();
 			Vector2 vector = packet.ReadVector2();
 			UniqueObject uniqueObject;
-			if (UniqueObject.Base.TryGetValue(num, out uniqueObject) && uniqueObject != null)
+			ExplosiveBehaviour explosiveBehaviour;
+			if (UniqueObject.Base.TryGetValue(num, out uniqueObject) && uniqueObject.TryGetComponent<ExplosiveBehaviour>(out explosiveBehaviour))
 			{
-				ExplosiveBehaviour explosiveBehaviour = uniqueObject.GetComponent<ExplosiveBehaviour>() ?? uniqueObject.GetComponentInChildren<ExplosiveBehaviour>();
-				if (explosiveBehaviour != null)
-				{
-					explosiveBehaviour.transform.position = vector;
-					explosiveBehaviour.ForceImmediateExplosion();
-				}
+				explosiveBehaviour.transform.position = vector;
+				explosiveBehaviour.ForceImmediateExplosion();
 			}
 		}
 	}
