@@ -241,7 +241,7 @@ namespace PPGT.Syncing
 				}
 
 				float otherScore = GetPlayerScore(otherOwner);
-				bool iWin = myScore > otherScore + 0.5f || (Mathf.Abs(myScore - otherScore) <= 0.5f && myId < otherOwner);
+				bool iWin = myScore > otherScore * 1.25f || (Mathf.Abs(myScore - otherScore) <= otherScore * 0.25f && myId < otherOwner);
 				if (!iWin)
 				{
 					continue;

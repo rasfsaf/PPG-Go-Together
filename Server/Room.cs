@@ -338,10 +338,7 @@ public sealed class Room
 				{
 					continue;
 				}
-				float score = s.ComputeBalancerScore();
-				bool weakOrLagging = s.EmaFps < 45f;
-				bool significantGap = s.EmaFps < 55f && bestScore > score * 1.30f;
-				if (weakOrLagging || significantGap)
+				if (s.EmaFps < 45f)
 				{
 					overloadedOwner = s.PlayerId;
 					break;

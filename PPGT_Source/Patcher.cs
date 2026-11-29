@@ -1722,11 +1722,11 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability)
 		{
-			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
+			if (!LobbyManager.LobbyIsExists)
 			{
 				return true;
 			}
-			if (LobbyManager.IsHost)
+			if (IsObjectOwner(__instance))
 			{
 				UniqueObject uniqueObject;
 				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))
@@ -1750,11 +1750,11 @@ namespace PPGT
 		[HarmonyPrefix]
 		private static bool Prefix(PhysicalBehaviour __instance, bool ignoreFlammability, Vector2 position)
 		{
-			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost)
+			if (!LobbyManager.LobbyIsExists)
 			{
 				return true;
 			}
-			if (LobbyManager.IsHost)
+			if (IsObjectOwner(__instance))
 			{
 				UniqueObject uniqueObject;
 				if (__instance.TryGetComponent<UniqueObject>(out uniqueObject))
