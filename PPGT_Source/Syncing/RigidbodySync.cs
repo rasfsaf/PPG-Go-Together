@@ -22,6 +22,8 @@ namespace PPGT.Syncing
 		private float m_PlayTime;
 		private float m_PrevSnapshotTime;
 
+		internal static float PlaybackBufferDelay => Mathf.Clamp(Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f) * 3.0f, 0.05f, 0.10f);
+
 		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
 
 		private void Update()
@@ -61,13 +63,13 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			if (rb.bodyType == RigidbodyType2D.Static)
+			if (rb.bodyType == RigidbodyType2D.Static || !this.m_HasReceivedPacket)
 			{
 				return;
 			}
 
 			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
-			float bufferDelay = Mathf.Clamp(interval * 3.0f, 0.05f, 0.10f);
+			float bufferDelay = PlaybackBufferDelay;
 			float targetPlayTime = Time.unscaledTime - bufferDelay;
 
 			if (this.m_PlayTime <= 0f || Mathf.Abs(targetPlayTime - this.m_PlayTime) > 0.25f)
@@ -215,6 +217,7 @@ namespace PPGT.Syncing
 			this.m_TargetRotation = rotation;
 			this.m_TargetAngularVelocity = angularVelocity;
 			this.m_ReceiveTime = now;
+			this.m_HasReceivedPacket = true;
 		}
 
 		internal void StartPacketSending()
@@ -293,6 +296,7 @@ namespace PPGT.Syncing
 		}
 
 		private bool m_Initialized;
+		private bool m_HasReceivedPacket;
 		private bool m_WasMoving;
 		private float m_SendTimer;
 		private float m_LastAngularVelocity;

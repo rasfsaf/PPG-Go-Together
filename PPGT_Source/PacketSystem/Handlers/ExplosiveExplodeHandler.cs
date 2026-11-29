@@ -21,13 +21,20 @@ namespace PPGT.PacketSystem.Handlers
 		{
 			uint num = packet.ReadUInt();
 			Vector2 vector = packet.ReadVector2();
-			UniqueObject uniqueObject;
-			ExplosiveBehaviour explosiveBehaviour;
-			if (UniqueObject.Base.TryGetValue(num, out uniqueObject) && uniqueObject.TryGetComponent<ExplosiveBehaviour>(out explosiveBehaviour))
+			CoroutineHost.DelayedCoroutine(PPGT.Syncing.RigidbodySync.PlaybackBufferDelay, delegate
 			{
-				explosiveBehaviour.transform.position = vector;
-				explosiveBehaviour.ForceImmediateExplosion();
-			}
+				UniqueObject uniqueObject;
+				if (!UniqueObject.Base.TryGetValue(num, out uniqueObject) || uniqueObject == null)
+				{
+					return;
+				}
+				ExplosiveBehaviour explosiveBehaviour = uniqueObject.GetComponent<ExplosiveBehaviour>() ?? uniqueObject.GetComponentInChildren<ExplosiveBehaviour>();
+				if (explosiveBehaviour != null)
+				{
+					explosiveBehaviour.transform.position = vector;
+					explosiveBehaviour.ForceImmediateExplosion();
+				}
+			});
 		}
 	}
 }

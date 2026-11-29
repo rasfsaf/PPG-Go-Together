@@ -13,10 +13,14 @@ namespace PPGT.PacketSystem.Handlers
 		{
 			uint id = packet.ReadUInt();
 			uint baseId = packet.ReadUInt();
-			UniqueObject uniqueObject;
-			DestroyableBehaviour destroyableBehaviour;
-			if (UniqueObject.Base.TryGetValue(id, out uniqueObject) && uniqueObject.TryGetComponent<DestroyableBehaviour>(out destroyableBehaviour))
+			CoroutineHost.DelayedCoroutine(PPGT.Syncing.RigidbodySync.PlaybackBufferDelay, delegate
 			{
+				UniqueObject uniqueObject;
+				DestroyableBehaviour destroyableBehaviour;
+				if (!UniqueObject.Base.TryGetValue(id, out uniqueObject) || uniqueObject == null || !uniqueObject.TryGetComponent<DestroyableBehaviour>(out destroyableBehaviour) || destroyableBehaviour == null)
+				{
+					return;
+				}
 				FieldInfo field = typeof(DestroyableBehaviour).GetField("broken", BindingFlags.Instance | BindingFlags.NonPublic);
 				if ((bool)field.GetValue(destroyableBehaviour))
 				{
@@ -42,7 +46,7 @@ namespace PPGT.PacketSystem.Handlers
 				{
 					onBreak.Invoke();
 				}
-			}
+			});
 		}
 	}
 }
