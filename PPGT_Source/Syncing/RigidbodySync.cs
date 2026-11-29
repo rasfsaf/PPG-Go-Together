@@ -24,6 +24,7 @@ namespace PPGT.Syncing
 		}
 
 		private float m_PredictiveWakeupUntil;
+		private float m_SpawnGraceUntil;
 
 		internal void TriggerPredictiveWakeup(float durationSec = 0.12f)
 		{
@@ -48,7 +49,9 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
-			bool shouldBeDynamic = this.NetworkPhysicalObject.IsMine || Time.unscaledTime < this.m_PredictiveWakeupUntil;
+			bool shouldBeDynamic = this.NetworkPhysicalObject.IsMine
+				|| Time.unscaledTime < this.m_PredictiveWakeupUntil
+				|| Time.unscaledTime < this.m_SpawnGraceUntil;
 			if (shouldBeDynamic)
 			{
 				if (rb.bodyType == RigidbodyType2D.Kinematic)
@@ -151,6 +154,7 @@ namespace PPGT.Syncing
 			this.m_ReceivedVelocity = (this.m_TargetVelocity = (this.m_LastVelocity = rb.velocity));
 			this.m_ReceivedRotation = (this.m_TargetRotation = (this.m_LastRotation = rb.rotation));
 			this.m_ReceivedAngularVelocity = (this.m_TargetAngularVelocity = (this.m_LastAngularVelocity = rb.angularVelocity));
+			this.m_SpawnGraceUntil = Time.unscaledTime + 0.5f;
 			this.m_Initialized = true;
 		}
 

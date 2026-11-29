@@ -208,7 +208,7 @@ namespace PPGT.Syncing
 
 			uint myId = LobbyManager.MyPlayerId;
 			float myScore = GetPlayerScore(myId);
-			List<uint> mergeIds = null;
+			List<NetworkPhysicalObject> mergeRoots = null;
 			uint maxEpoch = myNpo.AuthorityEpoch;
 
 			for (int i = 0; i < hits.Length; i++)
@@ -220,6 +220,10 @@ namespace PPGT.Syncing
 				{
 					continue;
 				}
+				if (other.transform.root == myNpo.transform.root)
+				{
+					continue;
+				}
 
 				uint otherOwner = other.OwnerPlayerId != 0 ? other.OwnerPlayerId : LobbyManager.HostPlayerId;
 				if (otherOwner == myId)
@@ -227,10 +231,13 @@ namespace PPGT.Syncing
 					continue;
 				}
 
-				// Predictive Wakeup: switch approaching foreign Kinematic proxy to Dynamic for ~120ms before contact
-				if (other.RigidbodySync != null)
+				// Predictive Wakeup: wake the whole approaching island to Dynamic for ~120ms before contact
+				foreach (NetworkPhysicalObject part in other.transform.root.gameObject.GetAllComponents<NetworkPhysicalObject>())
 				{
-					other.RigidbodySync.TriggerPredictiveWakeup(0.12f);
+					if (part != null && part.RigidbodySync != null)
+					{
+						part.RigidbodySync.TriggerPredictiveWakeup(0.12f);
+					}
 				}
 
 				float otherScore = GetPlayerScore(otherOwner);
@@ -240,28 +247,68 @@ namespace PPGT.Syncing
 					continue;
 				}
 
-				if (mergeIds == null)
+				if (mergeRoots == null)
 				{
-					mergeIds = new List<uint> { myObjId };
+					mergeRoots = new List<NetworkPhysicalObject> { myNpo };
 				}
-				if (!mergeIds.Contains(other.UniqueObject.ID))
+				if (!mergeRoots.Contains(other))
 				{
-					mergeIds.Add(other.UniqueObject.ID);
+					mergeRoots.Add(other);
 				}
 				if (other.AuthorityEpoch > maxEpoch)
 				{
 					maxEpoch = other.AuthorityEpoch;
 				}
-				if (mergeIds.Count >= 64)
-				{
-					break;
-				}
 			}
 
-			if (mergeIds != null && mergeIds.Count > 1)
+			if (mergeRoots != null && mergeRoots.Count > 1)
 			{
-				ClaimObjects(mergeIds, maxEpoch, assignToBestIfUnowned: false);
+				List<uint> mergeIds = CollectConnectedIslandIds(mergeRoots, ref maxEpoch);
+				if (mergeIds.Count > 1)
+				{
+					ClaimObjects(mergeIds, maxEpoch, assignToBestIfUnowned: false);
+				}
 			}
+		}
+
+		private static List<uint> CollectConnectedIslandIds(List<NetworkPhysicalObject> seeds, ref uint maxEpoch)
+		{
+			var ids = new List<uint>();
+			var visited = new HashSet<GameObject>();
+			var queue = new Queue<GameObject>();
+			for (int i = 0; i < seeds.Count; i++)
+			{
+				if (seeds[i] != null) queue.Enqueue(seeds[i].gameObject);
+			}
+
+			while (queue.Count > 0 && ids.Count < 256)
+			{
+				GameObject go = queue.Dequeue();
+				if (go == null || !go.activeInHierarchy || !visited.Add(go)) continue;
+
+				foreach (NetworkPhysicalObject npo in go.transform.root.gameObject.GetAllComponents<NetworkPhysicalObject>())
+				{
+					if (npo == null || npo.UniqueObject == null || npo.UniqueObject.ID == 0U) continue;
+					if (!ids.Contains(npo.UniqueObject.ID))
+					{
+						ids.Add(npo.UniqueObject.ID);
+						if (npo.AuthorityEpoch > maxEpoch) maxEpoch = npo.AuthorityEpoch;
+					}
+					foreach (Joint2D j in npo.GetComponents<Joint2D>())
+					{
+						if (j != null && j.connectedBody != null && !visited.Contains(j.connectedBody.gameObject))
+						{
+							queue.Enqueue(j.connectedBody.gameObject);
+						}
+					}
+					GripBehaviour gb;
+					if (npo.TryGetComponent<GripBehaviour>(out gb) && gb.isHolding && gb.CurrentlyHolding != null)
+					{
+						queue.Enqueue(gb.CurrentlyHolding.gameObject);
+					}
+				}
+			}
+			return ids;
 		}
 	}
 }

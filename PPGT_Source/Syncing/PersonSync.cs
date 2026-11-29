@@ -47,10 +47,17 @@ namespace PPGT.Syncing
 			}
 		}
 
+		private bool IsOwner()
+		{
+			if (!LobbyManager.LobbyIsExists) return true;
+			NetworkPhysicalObject npo = this.GetComponentInChildren<NetworkPhysicalObject>();
+			return npo != null ? npo.IsMine : LobbyManager.IsHost;
+		}
+
 		// Token: 0x06000189 RID: 393 RVA: 0x0000941C File Offset: 0x0000761C
 		private void LateUpdate()
 		{
-			if (LobbyManager.LobbyIsExists && !LobbyManager.IsHost)
+			if (LobbyManager.LobbyIsExists && !this.IsOwner())
 			{
 				this.PersonBehaviour.Consciousness = this.m_TargetConsciousness;
 				this.PersonBehaviour.ShockLevel = this.m_TargetShock;
@@ -94,7 +101,7 @@ namespace PPGT.Syncing
 		{
 			for (;;)
 			{
-				if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
+				if (LobbyManager.LobbyIsExists && this.IsOwner())
 				{
 					if (!ModUtils.Approximately(this.PersonBehaviour.Consciousness, this.m_LastConsciousness, 0.001f) || !ModUtils.Approximately(this.PersonBehaviour.ShockLevel, this.m_LastShock, 0.001f) || !ModUtils.Approximately(this.PersonBehaviour.PainLevel, this.m_LastPain, 0.001f) || !ModUtils.Approximately(this.PersonBehaviour.AdrenalineLevel, this.m_LastAdrenaline, 0.001f) || !ModUtils.Approximately(this.PersonBehaviour.OxygenLevel, this.m_LastOxygen, 0.001f))
 					{

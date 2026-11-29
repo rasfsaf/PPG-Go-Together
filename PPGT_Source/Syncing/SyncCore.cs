@@ -78,7 +78,7 @@ namespace PPGT.Syncing
 				}
 			}
 
-			if (islandIds.Count > 0)
+			if (islandIds.Count > 0 && !UniqueObject.IsRemoteSpawning)
 			{
 				IslandAuthority.RegisterSpawnedIslandGroup(islandIds);
 			}
