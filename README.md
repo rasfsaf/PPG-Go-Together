@@ -2,7 +2,13 @@
 
 Мультиплеерный мод для **People Playground**, работающий через собственный выделенный сервер (.NET 8, Linux / Windows) вместо Steam P2P и Steam Lobbies.
 
-## Быстрый старт (батники в корне)
+## Готовый релиз (для игроков)
+
+Не нужно ничего собирать вручную — скачайте готовый ZIP из раздела **[Releases](https://github.com/rasfsaf/PPG-Go-Together/releases/latest)**:
+- **`PPGT-Friend-Installer.zip`** — готовый мод + BepInEx 5 (`install.bat` внутри).
+- **`PPGT-Server-win-x64.zip`** — готовый выделенный сервер для Windows (`start-local-server.bat` внутри).
+
+## Быстрый старт (из исходников)
 
 | Файл | Зачем нужен |
 |---|---|
@@ -49,7 +55,8 @@
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 - Visual Studio 2022 или Visual Studio Build Tools (MSBuild)
 - Установленная игра **People Playground**
-- `BepInEx 5` в папке `vendor/BepInEx/` и `0Harmony.dll` в `libs/`
+
+> `0Harmony.dll` и `BepInEx 5` скачиваются автоматически при первом запуске `build.bat`.
 
 ### Запуск сборки
 Запустите **`build.bat`** в корне проекта (или выполните в PowerShell):

@@ -51,11 +51,25 @@ $HarmonyDll = Join-Path $LibsDir "0Harmony.dll"
 if (-not (Test-Path $HarmonyDll)) {
     New-Item -ItemType Directory -Force -Path $LibsDir | Out-Null
     $HarmonyBytes = Join-Path $Root "0Harmony.bytes"
-    if (-not (Test-Path $HarmonyBytes)) { throw "0Harmony.bytes not found" }
-    $hb = [System.IO.File]::ReadAllBytes($HarmonyBytes)
-    for ($i = 0; $i -lt $hb.Length; $i++) { $hb[$i] = $hb[$i] -bxor 0x42 }
-    [System.IO.File]::WriteAllBytes($HarmonyDll, $hb)
-    Write-Host "Extracted libs\0Harmony.dll"
+    if (Test-Path $HarmonyBytes) {
+        $hb = [System.IO.File]::ReadAllBytes($HarmonyBytes)
+        for ($i = 0; $i -lt $hb.Length; $i++) { $hb[$i] = $hb[$i] -bxor 0x42 }
+        [System.IO.File]::WriteAllBytes($HarmonyDll, $hb)
+        Write-Host "Extracted libs\0Harmony.dll"
+    } else {
+        Write-Host "Downloading Lib.Harmony (0Harmony.dll) from NuGet..." -ForegroundColor Yellow
+        $nupkg = Join-Path $env:TEMP "Lib.Harmony.2.2.2.zip"
+        $extractDir = Join-Path $env:TEMP "Lib.Harmony.2.2.2"
+        Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Lib.Harmony/2.2.2" -OutFile $nupkg -UseBasicParsing
+        if (Test-Path $extractDir) { Remove-Item $extractDir -Recurse -Force }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [System.IO.Compression.ZipFile]::ExtractToDirectory($nupkg, $extractDir)
+        $srcHarmony = Join-Path $extractDir "lib\net472\0Harmony.dll"
+        if (-not (Test-Path $srcHarmony)) { throw "0Harmony.dll not found in downloaded NuGet package." }
+        Copy-Item $srcHarmony $HarmonyDll -Force
+        Remove-Item $nupkg, $extractDir -Recurse -Force -ErrorAction SilentlyContinue
+        Write-Host "Downloaded libs\0Harmony.dll" -ForegroundColor Green
+    }
 }
 
 Write-Host "`n=== 2. BUILD MOD CLIENT (PPGT.dll) ===" -ForegroundColor Cyan
@@ -74,7 +88,17 @@ Copy-Item $BuiltPpgtDll (Join-Path $Root "PPGT.dll") -Force
 Write-Host "`n=== 2B. BUILD BEPINEX LOADER (PPGT.BepInEx.dll) ===" -ForegroundColor Cyan
 $BepInExVendor = Join-Path $Root "vendor\BepInEx"
 if (-not (Test-Path (Join-Path $BepInExVendor "BepInEx\core\BepInEx.dll"))) {
-    throw "BepInEx 5 not found in $BepInExVendor"
+    Write-Host "Downloading BepInEx 5 (x64) to vendor\BepInEx..." -ForegroundColor Yellow
+    New-Item -ItemType Directory -Force -Path $BepInExVendor | Out-Null
+    $bepZip = Join-Path $env:TEMP "BepInEx_win_x64_5.4.23.2.zip"
+    Invoke-WebRequest -Uri "https://github.com/BepInEx/BepInEx/releases/download/v5.4.23.2/BepInEx_win_x64_5.4.23.2.zip" -OutFile $bepZip -UseBasicParsing
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($bepZip, $BepInExVendor)
+    Remove-Item $bepZip -Force -ErrorAction SilentlyContinue
+    if (-not (Test-Path (Join-Path $BepInExVendor "BepInEx\core\BepInEx.dll"))) {
+        throw "BepInEx 5 download/extraction failed in $BepInExVendor"
+    }
+    Write-Host "Downloaded BepInEx 5 to vendor\BepInEx" -ForegroundColor Green
 }
 dotnet build (Join-Path $Root "BepInExLoader\PPGT.BepInEx.csproj") -c Release -p:GameDir="$GameDir" --nologo
 if ($LASTEXITCODE -ne 0) { throw "PPGT.BepInEx build failed with exit code $LASTEXITCODE" }
