@@ -188,7 +188,7 @@ namespace PPGT.LobbySystem
 		{
 			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
-				Settings.GetPacket().SendToEveryone(0);
+				Settings.GetPacket().SendToEveryone(1);
 			}
 		}
 
@@ -197,7 +197,7 @@ namespace PPGT.LobbySystem
 		{
 			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
-				Settings.GetPacket().SendTo(playerId, 0);
+				Settings.GetPacket().SendTo(playerId, 1);
 			}
 		}
 
@@ -222,9 +222,9 @@ namespace PPGT.LobbySystem
 		private static ushort _ObjectsPacketPerSec = 60;
 
 		// Token: 0x04000158 RID: 344
-		private static ushort _PropertiesPacketPerSec = 5;
+		private static ushort _PropertiesPacketPerSec = 20;
 
 		// Token: 0x04000159 RID: 345
-		private static ushort _EntitiesPacketPerSec = 5;
+		private static ushort _EntitiesPacketPerSec = 20;
 	}
 }

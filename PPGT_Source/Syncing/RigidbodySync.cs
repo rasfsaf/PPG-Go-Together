@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using PPGT.LobbySystem;
 using PPGT.PacketSystem;
 using UnityEngine;
@@ -8,6 +9,19 @@ namespace PPGT.Syncing
 	[SkipSerialisation]
 	internal class RigidbodySync : MonoBehaviour
 	{
+		private struct StateSnapshot
+		{
+			internal float Time;
+			internal Vector2 Pos;
+			internal Vector2 Vel;
+			internal float Rot;
+			internal float AngVel;
+		}
+
+		private readonly Queue<StateSnapshot> m_Snapshots = new Queue<StateSnapshot>();
+		private float m_PlayTime;
+		private float m_PrevSnapshotTime;
+
 		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
 
 		private void Update()
@@ -53,27 +67,56 @@ namespace PPGT.Syncing
 			}
 
 			float interval = Mathf.Max(Settings.ObjectsPacketPerSecTime, 0.001f);
-			float elapsed = Time.unscaledTime - this.m_ReceiveTime;
+			float bufferDelay = Mathf.Clamp(interval * 2.5f, 0.04f, 0.08f);
+			float targetPlayTime = Time.unscaledTime - bufferDelay;
+
+			if (this.m_PlayTime <= 0f || Mathf.Abs(targetPlayTime - this.m_PlayTime) > 0.25f)
+			{
+				this.m_PlayTime = targetPlayTime;
+			}
+			else
+			{
+				float speed = this.m_Snapshots.Count > 4 ? 1.25f : 1.0f;
+				this.m_PlayTime += Time.fixedUnscaledDeltaTime * speed;
+			}
+
+			while (this.m_Snapshots.Count > 0 && this.m_Snapshots.Peek().Time <= this.m_PlayTime)
+			{
+				StateSnapshot snap = this.m_Snapshots.Dequeue();
+				this.m_ReceivedPosition = snap.Pos;
+				this.m_ReceivedVelocity = snap.Vel;
+				this.m_ReceivedRotation = snap.Rot;
+				this.m_ReceivedAngularVelocity = snap.AngVel;
+				this.m_PrevSnapshotTime = snap.Time;
+			}
+
 			Vector2 nextPos;
 			float nextRot;
 			Vector2 nextVel;
 			float nextAngVel;
+			float elapsed = Time.unscaledTime - this.m_ReceiveTime;
 
-			if (elapsed <= interval)
+			if (this.m_Snapshots.Count > 0)
 			{
-				float num = Mathf.Clamp01(elapsed / interval);
-				nextPos = Vector2.Lerp(this.m_ReceivedPosition, this.m_TargetPosition, num);
-				nextRot = Mathf.LerpAngle(this.m_ReceivedRotation, this.m_TargetRotation, num);
-				nextVel = Vector2.Lerp(this.m_ReceivedVelocity, this.m_TargetVelocity, num);
-				nextAngVel = Mathf.Lerp(this.m_ReceivedAngularVelocity, this.m_TargetAngularVelocity, num);
+				StateSnapshot next = this.m_Snapshots.Peek();
+				this.m_TargetPosition = next.Pos;
+				this.m_TargetVelocity = next.Vel;
+				this.m_TargetRotation = next.Rot;
+				this.m_TargetAngularVelocity = next.AngVel;
+
+				float span = Mathf.Max(0.001f, next.Time - this.m_PrevSnapshotTime);
+				float t = Mathf.Clamp01((this.m_PlayTime - this.m_PrevSnapshotTime) / span);
+				nextPos = Vector2.Lerp(this.m_ReceivedPosition, next.Pos, t);
+				nextRot = Mathf.LerpAngle(this.m_ReceivedRotation, next.Rot, t);
+				nextVel = Vector2.Lerp(this.m_ReceivedVelocity, next.Vel, t);
+				nextAngVel = Mathf.Lerp(this.m_ReceivedAngularVelocity, next.AngVel, t);
 			}
-			else if (elapsed <= 0.25f)
+			else if (elapsed <= 0.15f)
 			{
-				// Velocity-based jitter & lag compensator: smoothly extrapolate instead of freezing on late packets
-				float overshoot = elapsed - interval;
-				float damping = Mathf.Clamp01(1f - overshoot * 4f);
-				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping);
-				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping);
+				float overshoot = Mathf.Max(0f, elapsed - interval);
+				float damping = Mathf.Clamp01(1f - overshoot * 6f);
+				nextPos = this.m_TargetPosition + this.m_TargetVelocity * (overshoot * damping * 0.5f);
+				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * (overshoot * damping * 0.5f);
 				nextVel = this.m_TargetVelocity * damping;
 				nextAngVel = this.m_TargetAngularVelocity * damping;
 			}
@@ -117,31 +160,43 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
-			Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
-			if (Time.unscaledTime - this.m_ReceiveTime > Settings.ObjectsPacketPerSecTime && rb != null)
+			float now = Time.unscaledTime;
+			if (this.m_Snapshots.Count == 0 && now - this.m_ReceiveTime > 0.25f)
 			{
-				this.m_ReceivedPosition = rb.position;
-				this.m_ReceivedVelocity = rb.velocity;
-				this.m_ReceivedRotation = rb.rotation;
-				this.m_ReceivedAngularVelocity = rb.angularVelocity;
+				Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
+				if (rb != null)
+				{
+					this.m_ReceivedPosition = rb.position;
+					this.m_ReceivedVelocity = rb.velocity;
+					this.m_ReceivedRotation = rb.rotation;
+					this.m_ReceivedAngularVelocity = rb.angularVelocity;
+					this.m_PrevSnapshotTime = now - Settings.ObjectsPacketPerSecTime;
+				}
 			}
-			else
+			this.m_Snapshots.Enqueue(new StateSnapshot
 			{
-				this.m_ReceivedPosition = this.m_TargetPosition;
-				this.m_ReceivedVelocity = this.m_TargetVelocity;
-				this.m_ReceivedRotation = this.m_TargetRotation;
-				this.m_ReceivedAngularVelocity = this.m_TargetAngularVelocity;
+				Time = now,
+				Pos = position,
+				Vel = velocity,
+				Rot = rotation,
+				AngVel = angularVelocity
+			});
+			while (this.m_Snapshots.Count > 8)
+			{
+				this.m_Snapshots.Dequeue();
 			}
 			this.m_TargetPosition = position;
 			this.m_TargetVelocity = velocity;
 			this.m_TargetRotation = rotation;
 			this.m_TargetAngularVelocity = angularVelocity;
-			this.m_ReceiveTime = Time.unscaledTime;
+			this.m_ReceiveTime = now;
 		}
 
 		internal void StartPacketSending()
 		{
 			this.m_SendTimer = Settings.ObjectsPacketPerSecTime;
+			this.m_Snapshots.Clear();
+			this.m_PlayTime = 0f;
 		}
 
 		internal void StopPacketSending()
