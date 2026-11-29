@@ -27,15 +27,18 @@ namespace PPGT.PacketSystem.Handlers
 			float num2 = packet.ReadFloat();
 			try
 			{
-				UnityEngine.Object.FindObjectOfType<MapConfig>().ApplySettings(new EnvironmentalSettings
+				MapConfig mapConfig = UnityEngine.Object.FindObjectOfType<MapConfig>();
+				if (mapConfig != null)
 				{
-					Floodlights = flag,
-					Rain = flag2,
-					Snow = flag3,
-					Fog = flag4,
-					Gravity = num,
-					Ambient_temperature = num2
-				});
+					EnvironmentalSettings env = mapConfig.Settings != null ? mapConfig.Settings : new EnvironmentalSettings();
+					env.Floodlights = flag;
+					env.Rain = flag2;
+					env.Snow = flag3;
+					env.Fog = flag4;
+					env.Gravity = num;
+					env.Ambient_temperature = num2;
+					mapConfig.ApplySettings(env);
+				}
 			}
 			catch
 			{

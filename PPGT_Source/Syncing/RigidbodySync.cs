@@ -169,9 +169,19 @@ namespace PPGT.Syncing
 			this.m_Initialized = true;
 		}
 
+		private static bool IsFinite(Vector2 v)
+		{
+			return !float.IsNaN(v.x) && !float.IsInfinity(v.x) && !float.IsNaN(v.y) && !float.IsInfinity(v.y);
+		}
+
+		private static bool IsFinite(float f)
+		{
+			return !float.IsNaN(f) && !float.IsInfinity(f);
+		}
+
 		internal void Receive(Vector2 position, Vector2 velocity, float rotation, float angularVelocity)
 		{
-			if (!this.m_Initialized)
+			if (!this.m_Initialized || !IsFinite(position) || !IsFinite(velocity) || !IsFinite(rotation) || !IsFinite(angularVelocity))
 			{
 				return;
 			}
@@ -266,6 +276,10 @@ namespace PPGT.Syncing
 		private void SendStatePacket(Rigidbody2D rb, Vector2 velocity, float angularVelocity, bool reliable)
 		{
 			if (!LobbyManager.LobbyIsExists || this.NetworkPhysicalObject.UniqueObject == null)
+			{
+				return;
+			}
+			if (!IsFinite(rb.position) || !IsFinite(velocity) || !IsFinite(rb.rotation) || !IsFinite(angularVelocity))
 			{
 				return;
 			}
