@@ -11,7 +11,13 @@ namespace PPGT.Syncing
 		// Token: 0x0600015A RID: 346 RVA: 0x00008D0C File Offset: 0x00006F0C
 		private void OnJointBreak2D(Joint2D joint)
 		{
-			if (!PPGT.LobbySystem.LobbyManager.LobbyIsExists || !PPGT.LobbySystem.LobbyManager.IsHost)
+			if (!PPGT.LobbySystem.LobbyManager.LobbyIsExists)
+			{
+				return;
+			}
+			NetworkPhysicalObject npo = this.GetComponent<NetworkPhysicalObject>();
+			bool isOwner = npo != null ? npo.IsMine : PPGT.LobbySystem.LobbyManager.IsHost;
+			if (!isOwner)
 			{
 				return;
 			}
