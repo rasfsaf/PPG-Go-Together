@@ -1,3 +1,7 @@
+param(
+    [string]$PayloadDir = ""
+)
+
 $ErrorActionPreference = 'Stop'
 
 Write-Host '=============================================' -ForegroundColor Cyan
@@ -64,9 +68,9 @@ if ($running) {
     Start-Sleep -Seconds 2
 }
 
-$payloadDir = Join-Path $PSScriptRoot 'Payload'
+$payloadDir = if (-not [string]::IsNullOrWhiteSpace($PayloadDir)) { $PayloadDir } else { Join-Path $PSScriptRoot 'Payload' }
 if (-not (Test-Path $payloadDir)) {
-    throw "Payload folder missing: $payloadDir"
+    throw "Payload folder missing: $payloadDir. Run build.bat first or use the extracted release archive."
 }
 
 Write-Host "[*] Target game folder: $gameDir" -ForegroundColor Green
