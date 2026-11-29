@@ -10,6 +10,7 @@ vendor/
 *.zip
 !PPGT-Friend-Installer.zip
 !PPGT-Server-win-x64.zip
+!PPGT-Server-linux-x64.zip
 *.nupkg
 hashes.txt
 

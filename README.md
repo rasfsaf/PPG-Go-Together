@@ -7,6 +7,7 @@
 Не нужно ничего собирать вручную — готовые ZIP-архивы лежат прямо в **корне репозитория** (и в разделе **[Releases](https://github.com/rasfsaf/PPG-Go-Together/releases/latest)**):
 - **`PPGT-Friend-Installer.zip`** — готовый мод + BepInEx 5 (`install.bat` внутри).
 - **`PPGT-Server-win-x64.zip`** — готовый выделенный сервер для Windows (`start-local-server.bat` внутри).
+- **`PPGT-Server-linux-x64.zip`** — готовый self-contained сервер для Linux x64 (`setup.sh`, `Dockerfile`, `systemd`-юнит).
 
 ## Быстрый старт (из исходников)
 

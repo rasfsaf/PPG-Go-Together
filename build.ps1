@@ -248,7 +248,11 @@ if (-not $SkipServerPublish) {
     Copy-Item (Join-Path $Root "Server\README.md") $ServerDist -Force
     $serverHash = Get-Sha256Hex (Join-Path $ServerDist "PPGT.Server")
     Set-Content -Path (Join-Path $ServerDist "PPGT.Server.sha256") -Value "$serverHash  PPGT.Server" -Encoding ASCII
-    Write-Host "Published Linux server to $ServerDist (SHA256: $serverHash)" -ForegroundColor Green
+    $RootLinuxServerZip = Join-Path $Root "PPGT-Server-linux-x64.zip"
+    if (Test-Path $RootLinuxServerZip) { Remove-Item $RootLinuxServerZip -Force }
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    [System.IO.Compression.ZipFile]::CreateFromDirectory($ServerDist, $RootLinuxServerZip, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+    Write-Host "Published Linux server to $ServerDist (SHA256: $serverHash) (and root PPGT-Server-linux-x64.zip)" -ForegroundColor Green
 
     Write-Host "`n=== 5B. PUBLISH WINDOWS LOCAL SERVER CAPSULE (win-x64) ===" -ForegroundColor Cyan
     $WinServerDist = Join-Path $Root "dist\server-win-x64"
