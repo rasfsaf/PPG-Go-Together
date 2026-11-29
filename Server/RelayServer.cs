@@ -186,6 +186,7 @@ public sealed class RelayServer : IAsyncDisposable
 	{
 		try
 		{
+			int statsTick = 0;
 			using PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
 			while (await timer.WaitForNextTickAsync(ct))
 			{
@@ -196,6 +197,14 @@ public sealed class RelayServer : IAsyncDisposable
 					{
 						Log($"Client timed out: playerId={session.PlayerId}");
 						session.Close();
+					}
+				}
+
+				if (++statsTick % 2 == 0)
+				{
+					foreach (Room room in _rooms.Values)
+					{
+						Log(room.FormatStatsLine());
 					}
 				}
 			}

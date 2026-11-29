@@ -11,6 +11,9 @@ public sealed class Room
 	private readonly Dictionary<uint, (uint OwnerId, uint Epoch)> _objectOwners = new Dictionary<uint, (uint, uint)>();
 	private uint _globalEpoch = 1;
 	private DateTime _lastRebalanceUtc = DateTime.MinValue;
+	private long _claimsAccepted;
+	private long _claimsRejectedStale;
+	private long _rebalancesCount;
 
 	public string RoomCode { get; }
 	public ushort MaxPlayers { get; }
@@ -259,6 +262,7 @@ public sealed class Room
 				{
 					if (expectedEpoch == 0 || existing.Epoch > expectedEpoch)
 					{
+						_claimsRejectedStale++;
 						assignedOwner = existing.OwnerId;
 						newEpoch = existing.Epoch;
 						return false;
@@ -277,6 +281,7 @@ public sealed class Room
 			}
 
 			newEpoch = ++_globalEpoch;
+			_claimsAccepted++;
 			assignedOwner = targetOwner;
 			foreach (uint id in objectIds)
 			{
@@ -367,6 +372,7 @@ public sealed class Room
 			}
 
 			_lastRebalanceUtc = now;
+			_rebalancesCount++;
 			newOwnerId = best.PlayerId;
 			newEpoch = ++_globalEpoch;
 			movedObjectIds = candidates.ToArray();
@@ -397,6 +403,26 @@ public sealed class Room
 			}
 		}
 		return best;
+	}
+
+	public string FormatStatsLine()
+	{
+		lock (_sync)
+		{
+			int playerCount = 0;
+			var peers = new List<string>();
+			for (int i = 0; i < MaxPlayers; i++)
+			{
+				ClientSession? s = _slots[i];
+				if (s == null) continue;
+				playerCount++;
+				string tel = s.HasTelemetry
+					? $"fps={s.EmaFps:F1},jit={s.FpsJitter:F1},bodies={s.ActiveBodies},rtt={s.RttMs}ms,score={s.ComputeBalancerScore():F1}"
+					: $"no-tel,score={s.ComputeBalancerScore():F1}";
+				peers.Add($"p{s.PlayerId}({tel})");
+			}
+			return $"[STATS] room={RoomCode} players={playerCount}/{MaxPlayers} owned={_objectOwners.Count} epoch={_globalEpoch} claims={_claimsAccepted} stale={_claimsRejectedStale} rebalances={_rebalancesCount} | {string.Join("; ", peers)}";
+		}
 	}
 
 	public void BroadcastControl(byte[] frame, uint excludePlayerId = 0)
