@@ -1,0 +1,55 @@
+# Build artifacts & dependencies
+bin/
+obj/
+dist/
+libs/
+vendor/
+*.dll
+*.exe
+*.pdb
+*.zip
+*.nupkg
+hashes.txt
+
+# Reverse-engineering dumps & encrypted blobs
+0Harmony.bytes
+PPGT.bytes
+facepunch_lobby_details.txt
+facepunch_lobby_types.txt
+facepunch_matchmaking_details.txt
+facepunch_networking_details.txt
+facepunch_networking_types.txt
+harmony_targets.txt
+packet_types.txt
+patcher_details.txt
+PPGT_metadata.txt
+PPGT_types.txt
+PPGT_Together_Package/
+VULNERABILITIES.md
+
+# Local debug tools, configs & personal scripts
+decrypt.ps1
+inspect.ps1
+resetTheme.bat
+opencode.json
+Tester/
+Installer/PPGT-Setup.bat
+
+# Local runtime, logs & game temp files
+Logs/
+tmp/
+CompiledMods/
+Contraptions/
+Mods/
+8e9da420fc04bad4a2789296135bd985
+externalactives
+config.json
+
+# IDE & OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+Thumbs.db
+.DS_Store

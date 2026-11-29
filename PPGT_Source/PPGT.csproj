@@ -1,0 +1,233 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{D3B6B6EE-5CDE-4679-8A3A-E4EE275D0C5F}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>PPGT</RootNamespace>
+    <AssemblyName>PPGT</AssemblyName>
+    <TargetFrameworkVersion>v4.7.2</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <LangVersion>7.3</LangVersion>
+    <GameManagedDir Condition=" '$(GameManagedDir)' == '' ">C:\Program Files (x86)\Steam\steamapps\common\People Playground\People Playground_Data\Managed</GameManagedDir>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="0Harmony">
+      <HintPath>..\libs\0Harmony.dll</HintPath>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
+    </Reference>
+    <Reference Include="Ceras">
+      <HintPath>$(GameManagedDir)\Ceras.dll</HintPath>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(GameManagedDir)\Newtonsoft.Json.dll</HintPath>
+    </Reference>
+    <Reference Include="netstandard">
+      <HintPath>$(GameManagedDir)\netstandard.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="Unity.TextMeshPro">
+      <HintPath>$(GameManagedDir)\Unity.TextMeshPro.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.AudioModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.ParticleSystemModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.Physics2DModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(GameManagedDir)\UnityEngine.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="UnityEngine.UIModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.UIModule.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <AppDesigner Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="ContraptionChunkBuilder.cs" />
+    <Compile Include="ContraptionOutlineBehaviour.cs" />
+    <Compile Include="ContraptionOutlineVisualizer.cs" />
+    <Compile Include="CoroutineHost.cs" />
+    <Compile Include="DelayedAction.cs" />
+    <Compile Include="Entrypoint.cs" />
+    <Compile Include="GameSettings.cs" />
+    <Compile Include="GripInfo.cs" />
+    <Compile Include="HoverBase.cs" />
+    <Compile Include="JointBase.cs" />
+    <Compile Include="LobbySystem\LobbyManager.cs" />
+    <Compile Include="LobbySystem\Settings.cs" />
+    <Compile Include="ModResources.cs" />
+    <Compile Include="ModUtils.cs" />
+    <Compile Include="MousePositionSync.cs" />
+    <Compile Include="ObjectFieldsData.cs" />
+    <Compile Include="PacketSystem\Handlers\BleedingParticleHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\BombExplodeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ChatMessageHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ClearDebrisHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ClearEverythingHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ContraptionChunkHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ContraptionDataHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateDistanceWireHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateFixedWireHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateLinkHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreatePinHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateSerpentineBeltHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateSliderWireHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CreateSpringWireHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\CursorPositionHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\DestroyableBreakHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\EnvironmentalSettingsHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ExplosiveArmedHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ExplosiveExplodeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\GameSettingsHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\HideContraptionOutlineHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\HoverDestroyHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\JointBreakHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\KickHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\LimbBoneHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\LimbCrushHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\LimbSyncHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\MachineryDestroyHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\MemberInitializeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\MemberLoadHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectCreationUndoHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectDeleteHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectEmpHitHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectFieldsHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectFreezeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectGripAttachHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectGripDropHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectIgniteActionHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectIgniteAtHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectIgniteHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectPasteUndoHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectPhysPropertiesHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectRotationHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectTemperatureHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectToggleCollisionHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectUnfreezeHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectUseContinuousStartHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectUseContinuousStopHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectUseHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectWeightfulHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ObjectWeightlessHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PauseToggleHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PlayerProfileHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PersonPoseHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PersonScaleHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PersonSyncHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PowerDestroyHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PowerPositionHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\PowerSpawnHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\RestartHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\RigidbodySyncHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SceneSwitchHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SetSpriteHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SettingsHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\ShowContraptionOutlineHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SkinDamageHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SlowmotionToggleHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SpawnContraptionCompleteHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SpawnContraptionHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\SpawnObjectHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\StabbedHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\StabbingHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\StartObjectDraggingHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\StopObjectDraggingHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\TransformScaleSyncHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\TransformSyncHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\UnStabbedHandler.cs" />
+    <Compile Include="..\Shared\Protocol.cs">
+      <Link>PacketSystem\Protocol.cs</Link>
+    </Compile>
+    <Compile Include="Network\NetworkClient.cs" />
+    <Compile Include="PacketSystem\Packet.cs" />
+    <Compile Include="PacketSystem\PacketCounter.cs" />
+    <Compile Include="PacketSystem\PacketHandler.cs" />
+    <Compile Include="PacketSystem\PacketListener.cs" />
+    <Compile Include="PacketSystem\PacketSender.cs" />
+    <Compile Include="Patcher.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="Syncing\DraggingSync.cs" />
+    <Compile Include="Syncing\ActivationSync.cs" />
+    <Compile Include="Syncing\FreezeSync.cs" />
+    <Compile Include="Syncing\JointSync.cs" />
+    <Compile Include="Syncing\LimbSync.cs" />
+    <Compile Include="Syncing\MessagesSync.cs" />
+    <Compile Include="Syncing\NetworkPhysicalObject.cs" />
+    <Compile Include="Syncing\PersonSync.cs" />
+    <Compile Include="Syncing\PhysicalPropertiesSync.cs" />
+    <Compile Include="Syncing\PowersSync.cs" />
+    <Compile Include="Syncing\RandomSpriteSync.cs" />
+    <Compile Include="Syncing\ResizeHandlesSync.cs" />
+    <Compile Include="Syncing\RigidbodySync.cs" />
+    <Compile Include="Syncing\SyncCore.cs" />
+    <Compile Include="Syncing\TimeSync.cs" />
+    <Compile Include="Syncing\TransformScaleSync.cs" />
+    <Compile Include="Syncing\TransformSync.cs" />
+    <Compile Include="Syncing\UsingSync.cs" />
+    <Compile Include="UI\Anchor.cs" />
+    <Compile Include="UI\AnimatedIcon.cs" />
+    <Compile Include="UI\AnimatedPanel.cs" />
+    <Compile Include="UI\ChatUI.cs" />
+    <Compile Include="UI\ColorScheme.cs" />
+    <Compile Include="UI\CursorManager.cs" />
+    <Compile Include="UI\DebugInfo.cs" />
+    <Compile Include="UI\DialogBox.cs" />
+    <Compile Include="UI\LobbyUI.cs" />
+    <Compile Include="UI\MemberButton.cs" />
+    <Compile Include="UI\RootCanvas.cs" />
+    <Compile Include="UI\Rotating.cs" />
+    <Compile Include="UI\Theme.cs" />
+    <Compile Include="UI\Tooltip.cs" />
+    <Compile Include="UI\TooltipTrigger.cs" />
+    <Compile Include="UI\UIBuilder.cs" />
+    <Compile Include="UI\UIButton.cs" />
+    <Compile Include="UI\UIToggle.cs" />
+    <Compile Include="UI\WaitLoadingScreen.cs" />
+    <Compile Include="UniqueObject.cs" />
+    <Compile Include="WireCreator.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
