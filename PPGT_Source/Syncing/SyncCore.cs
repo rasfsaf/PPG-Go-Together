@@ -101,6 +101,7 @@ namespace PPGT.Syncing
 			HoverBase.Reset();
 			JointBase.Reset();
 			NetworkPhysicalObject.Clear();
+			IslandAuthority.Reset();
 			ActivationSync.Reset();
 			FreezeSync.Reset();
 		}

@@ -195,6 +195,7 @@
     <Compile Include="Syncing\JointSync.cs" />
     <Compile Include="Syncing\LimbSync.cs" />
     <Compile Include="Syncing\MessagesSync.cs" />
+    <Compile Include="Syncing\IslandAuthority.cs" />
     <Compile Include="Syncing\NetworkPhysicalObject.cs" />
     <Compile Include="Syncing\PersonSync.cs" />
     <Compile Include="Syncing\PhysicalPropertiesSync.cs" />

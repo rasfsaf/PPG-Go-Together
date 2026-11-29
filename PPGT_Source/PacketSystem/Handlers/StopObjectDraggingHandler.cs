@@ -19,10 +19,14 @@ namespace PPGT.PacketSystem.Handlers
 		// Token: 0x060002F3 RID: 755 RVA: 0x0000D36C File Offset: 0x0000B56C
 		internal override void Handle(Packet packet)
 		{
+			uint id = packet.ReadUInt();
 			NetworkPhysicalObject networkPhysicalObject;
-			if (NetworkPhysicalObject.TryGet(packet.ReadUInt(), out networkPhysicalObject))
+			if (NetworkPhysicalObject.TryGet(id, out networkPhysicalObject))
 			{
-				networkPhysicalObject.IsMine = PPGT.LobbySystem.LobbyManager.IsHost;
+				uint owner = IslandAuthority.GetOwner(id);
+				networkPhysicalObject.IsMine = owner != 0U
+					? owner == PPGT.LobbySystem.LobbyManager.MyPlayerId
+					: PPGT.LobbySystem.LobbyManager.IsHost;
 			}
 		}
 	}

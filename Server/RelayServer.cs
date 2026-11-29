@@ -428,7 +428,84 @@ public sealed class RelayServer : IAsyncDisposable
 				}
 				break;
 			}
+
+			case ControlOp.C2S_ClientTelemetry:
+			{
+				float emaFps = reader.ReadSingle();
+				float fpsJitter = reader.ReadSingle();
+				ushort activeBodies = reader.ReadUInt16();
+				ushort rttMs = reader.ReadUInt16();
+				session.UpdateTelemetry(emaFps, fpsJitter, activeBodies, rttMs);
+
+				Room? room = session.CurrentRoom;
+				if (room != null)
+				{
+					List<(uint PlayerId, float Score)> scores = room.GetBalancerScoresSnapshot();
+					byte[] scoresFrame = BuildControlFrame(ControlOp.S2C_BalancerScores, w =>
+					{
+						w.Write((ushort)scores.Count);
+						foreach ((uint pid, float score) in scores)
+						{
+							w.Write(pid);
+							w.Write(score);
+						}
+					});
+					room.BroadcastControl(scoresFrame);
+
+					if (room.TryRebalance(out uint newOwner, out uint newEpoch, out uint[] movedIds))
+					{
+						BroadcastIslandAuthority(room, newOwner, newEpoch, movedIds);
+					}
+				}
+				break;
+			}
+
+			case ControlOp.C2S_ClaimIsland:
+			{
+				Room? room = session.CurrentRoom;
+				if (room == null)
+				{
+					return;
+				}
+				uint expectedEpoch = reader.ReadUInt32();
+				bool assignToBestIfUnowned = reader.ReadBoolean();
+				ushort count = reader.ReadUInt16();
+				if (count == 0 || count > 2048)
+				{
+					return;
+				}
+				uint[] objectIds = new uint[count];
+				for (int i = 0; i < count; i++)
+				{
+					objectIds[i] = reader.ReadUInt32();
+				}
+
+				if (room.TryClaimObjects(session.PlayerId, objectIds, expectedEpoch, assignToBestIfUnowned, out uint assignedOwner, out uint newEpoch))
+				{
+					BroadcastIslandAuthority(room, assignedOwner, newEpoch, objectIds);
+				}
+				break;
+			}
 		}
+	}
+
+	private static void BroadcastIslandAuthority(Room room, uint ownerId, uint epoch, uint[] objectIds)
+	{
+		if (objectIds.Length == 0 || ownerId == 0)
+		{
+			return;
+		}
+		byte[] frame = BuildControlFrame(ControlOp.S2C_IslandAuthority, w =>
+		{
+			w.Write(ownerId);
+			w.Write(epoch);
+			w.Write((ushort)objectIds.Length);
+			for (int i = 0; i < objectIds.Length; i++)
+			{
+				w.Write(objectIds[i]);
+			}
+		});
+		room.BroadcastControl(frame);
 	}
 
 	private void DisconnectSession(ClientSession session)
@@ -458,6 +535,12 @@ public sealed class RelayServer : IAsyncDisposable
 		foreach (uint objId in releasedObjects)
 		{
 			room.SendStopDraggingToHost(objId, session.PlayerId);
+		}
+
+		var (reassignedOwner, reassignedEpoch, reassignedIds) = room.ReassignOwnedObjectsOnLeave(session.PlayerId);
+		if (reassignedIds.Length > 0 && reassignedOwner != 0)
+		{
+			BroadcastIslandAuthority(room, reassignedOwner, reassignedEpoch, reassignedIds);
 		}
 
 		byte[] leftFrame = BuildControlFrame(ControlOp.S2C_MemberLeft, w =>

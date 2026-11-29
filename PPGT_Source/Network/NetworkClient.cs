@@ -72,7 +72,7 @@ namespace PPGT.Network
 			ConnectInternal(address, initialControl);
 		}
 
-		internal static void ConnectAndQuickJoin(string address, string gameVersion, string modVersion, ushort maxPlayers = 4)
+		internal static void ConnectAndQuickJoin(string address, string gameVersion, string modVersion, ushort maxPlayers = 6)
 		{
 			byte[] initialControl = BuildControlFrame(ControlOp.C2S_QuickJoin, w =>
 			{

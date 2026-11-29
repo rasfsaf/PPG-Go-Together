@@ -134,7 +134,7 @@ namespace PPGT.SmokeTests
 			}
 		}
 
-		private void SendControl(ControlOp op, Action<BinaryWriter> writeBody)
+		public void SendControl(ControlOp op, Action<BinaryWriter> writeBody)
 		{
 			using var ms = new MemoryStream();
 			using var w = new BinaryWriter(ms);

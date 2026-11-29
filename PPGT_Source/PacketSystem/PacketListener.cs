@@ -20,6 +20,7 @@ namespace PPGT.PacketSystem
 		{
 			if (LobbyManager.LobbyIsExists)
 			{
+				PPGT.Syncing.IslandAuthority.TickTelemetry();
 				_telemetryTimer += Time.unscaledDeltaTime;
 				if (_telemetryTimer >= 10f)
 				{

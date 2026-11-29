@@ -1,0 +1,251 @@
+using System;
+using System.Collections.Generic;
+using PPGT.LobbySystem;
+using PPGT.Network;
+using PPGT.Protocol;
+using UnityEngine;
+
+namespace PPGT.Syncing
+{
+	/// <summary>
+	/// Client-side FPS/stability telemetry reporter and distributed island authority coordinator.
+	/// </summary>
+	internal static class IslandAuthority
+	{
+		private struct OwnerState
+		{
+			internal uint OwnerId;
+			internal uint Epoch;
+		}
+
+		private static readonly Dictionary<uint, OwnerState> Owners = new Dictionary<uint, OwnerState>();
+		private static readonly Dictionary<uint, float> PlayerScores = new Dictionary<uint, float>();
+		private static readonly Dictionary<uint, float> ClaimCooldowns = new Dictionary<uint, float>();
+
+		private static float _emaFps = 60f;
+		private static float _emaVariance;
+		private static float _telemetryTimer;
+
+		internal static void Reset()
+		{
+			Owners.Clear();
+			PlayerScores.Clear();
+			ClaimCooldowns.Clear();
+			_emaFps = 60f;
+			_emaVariance = 0f;
+			_telemetryTimer = 0f;
+		}
+
+		internal static void TickTelemetry()
+		{
+			if (!LobbyManager.LobbyIsExists || !NetworkClient.IsConnected)
+			{
+				return;
+			}
+
+			float dt = Time.unscaledDeltaTime;
+			if (dt > 0.0001f && dt < 0.5f)
+			{
+				float instFps = 1f / dt;
+				float diff = instFps - _emaFps;
+				_emaFps += 0.1f * diff;
+				_emaVariance += 0.1f * (diff * diff - _emaVariance);
+			}
+
+			_telemetryTimer += dt;
+			if (_telemetryTimer < 0.5f)
+			{
+				return;
+			}
+			_telemetryTimer = 0f;
+
+			ushort activeBodies = CountActiveBodies();
+			float jitter = Mathf.Sqrt(Mathf.Max(0f, _emaVariance));
+			ushort rttMs = (ushort)Mathf.Clamp(NetworkClient.PingMs, 0, ushort.MaxValue);
+
+			NetworkClient.SendControl(ControlOp.C2S_ClientTelemetry, w =>
+			{
+				w.Write(_emaFps);
+				w.Write(jitter);
+				w.Write(activeBodies);
+				w.Write(rttMs);
+			});
+		}
+
+		private static ushort CountActiveBodies()
+		{
+			return NetworkPhysicalObject.CountActiveMineBodies();
+		}
+
+		internal static void HandleBalancerScores(System.IO.BinaryReader r)
+		{
+			ushort count = r.ReadUInt16();
+			PlayerScores.Clear();
+			for (int i = 0; i < count; i++)
+			{
+				uint pid = r.ReadUInt32();
+				float score = r.ReadSingle();
+				PlayerScores[pid] = score;
+			}
+		}
+
+		internal static void HandleIslandAuthority(System.IO.BinaryReader r)
+		{
+			uint ownerId = r.ReadUInt32();
+			uint epoch = r.ReadUInt32();
+			ushort count = r.ReadUInt16();
+
+			for (int i = 0; i < count; i++)
+			{
+				uint objId = r.ReadUInt32();
+				if (Owners.TryGetValue(objId, out OwnerState current) && epoch < current.Epoch)
+				{
+					continue;
+				}
+				Owners[objId] = new OwnerState { OwnerId = ownerId, Epoch = epoch };
+
+				if (NetworkPhysicalObject.TryGet(objId, out NetworkPhysicalObject npo) && npo != null)
+				{
+					npo.ApplyAuthority(ownerId, epoch);
+				}
+			}
+		}
+
+		internal static void RegisterSpawnedIsland(NetworkPhysicalObject npo)
+		{
+			if (!LobbyManager.LobbyIsExists || npo == null || npo.UniqueObject == null || npo.UniqueObject.ID == 0U)
+			{
+				return;
+			}
+			uint id = npo.UniqueObject.ID;
+			if (Owners.ContainsKey(id))
+			{
+				return;
+			}
+			// Request server balancer to assign this new object to the highest stable-FPS client
+			ClaimObjects(new List<uint> { id }, expectedEpoch: 0U, assignToBestIfUnowned: true);
+		}
+
+		internal static void ClaimObjects(List<uint> objectIds, uint expectedEpoch, bool assignToBestIfUnowned)
+		{
+			if (!LobbyManager.LobbyIsExists || objectIds == null || objectIds.Count == 0)
+			{
+				return;
+			}
+			int count = Mathf.Min(objectIds.Count, 2048);
+			NetworkClient.SendControl(ControlOp.C2S_ClaimIsland, w =>
+			{
+				w.Write(expectedEpoch);
+				w.Write(assignToBestIfUnowned);
+				w.Write((ushort)count);
+				for (int i = 0; i < count; i++)
+				{
+					w.Write(objectIds[i]);
+				}
+			});
+		}
+
+		internal static uint GetOwner(uint objectId)
+		{
+			return Owners.TryGetValue(objectId, out OwnerState st) ? st.OwnerId : LobbyManager.HostPlayerId;
+		}
+
+		internal static uint GetEpoch(uint objectId)
+		{
+			return Owners.TryGetValue(objectId, out OwnerState st) ? st.Epoch : 0U;
+		}
+
+		internal static float GetPlayerScore(uint playerId)
+		{
+			return PlayerScores.TryGetValue(playerId, out float s) ? s : 50f;
+		}
+
+		/// <summary>
+		/// Broadphase lookahead: before two islands owned by different players collide,
+		/// the deterministic winner claims the approaching island so both simulate in one Box2D world.
+		/// </summary>
+		internal static void CheckLookaheadMerge(NetworkPhysicalObject myNpo, Rigidbody2D rb)
+		{
+			if (!LobbyManager.LobbyIsExists || myNpo == null || rb == null || myNpo.UniqueObject == null)
+			{
+				return;
+			}
+			if (rb.velocity.sqrMagnitude < 0.25f)
+			{
+				return;
+			}
+
+			uint myObjId = myNpo.UniqueObject.ID;
+			float now = Time.unscaledTime;
+			if (ClaimCooldowns.TryGetValue(myObjId, out float nextAllowed) && now < nextAllowed)
+			{
+				return;
+			}
+			ClaimCooldowns[myObjId] = now + 0.15f;
+
+			float lookaheadSec = Mathf.Clamp(NetworkClient.PingMs * 0.001f + 0.05f, 0.05f, 0.25f);
+			Vector2 center = rb.worldCenterOfMass + rb.velocity * (lookaheadSec * 0.5f);
+			Vector2 size = new Vector2(
+				Mathf.Abs(rb.velocity.x) * lookaheadSec + 1.2f,
+				Mathf.Abs(rb.velocity.y) * lookaheadSec + 1.2f
+			);
+
+			Collider2D[] hits = Physics2D.OverlapBoxAll(center, size, 0f);
+			if (hits == null || hits.Length == 0)
+			{
+				return;
+			}
+
+			uint myId = LobbyManager.MyPlayerId;
+			float myScore = GetPlayerScore(myId);
+			List<uint> mergeIds = null;
+			uint maxEpoch = myNpo.AuthorityEpoch;
+
+			for (int i = 0; i < hits.Length; i++)
+			{
+				Collider2D col = hits[i];
+				if (col == null) continue;
+				NetworkPhysicalObject other = col.GetComponentInParent<NetworkPhysicalObject>();
+				if (other == null || other.IsMine || other.UniqueObject == null || other.UniqueObject.ID == 0U)
+				{
+					continue;
+				}
+
+				uint otherOwner = other.OwnerPlayerId != 0 ? other.OwnerPlayerId : LobbyManager.HostPlayerId;
+				if (otherOwner == myId)
+				{
+					continue;
+				}
+
+				float otherScore = GetPlayerScore(otherOwner);
+				bool iWin = myScore > otherScore + 0.5f || (Mathf.Abs(myScore - otherScore) <= 0.5f && myId < otherOwner);
+				if (!iWin)
+				{
+					continue;
+				}
+
+				if (mergeIds == null)
+				{
+					mergeIds = new List<uint> { myObjId };
+				}
+				if (!mergeIds.Contains(other.UniqueObject.ID))
+				{
+					mergeIds.Add(other.UniqueObject.ID);
+				}
+				if (other.AuthorityEpoch > maxEpoch)
+				{
+					maxEpoch = other.AuthorityEpoch;
+				}
+				if (mergeIds.Count >= 64)
+				{
+					break;
+				}
+			}
+
+			if (mergeIds != null && mergeIds.Count > 1)
+			{
+				ClaimObjects(mergeIds, maxEpoch, assignToBestIfUnowned: false);
+			}
+		}
+	}
+}

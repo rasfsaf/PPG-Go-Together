@@ -211,7 +211,7 @@ namespace PPGT.LobbySystem
 			}
 			PendingCreate = true;
 			IsConnecting = true;
-			NetworkClient.ConnectAndQuickJoin(ServerAddress, Entrypoint.GameVersion, Entrypoint.ModVersion, 4);
+			NetworkClient.ConnectAndQuickJoin(ServerAddress, Entrypoint.GameVersion, Entrypoint.ModVersion, 6);
 		}
 
 		internal static void CreateLobby(string serverAddress, int maxPlayers)
@@ -341,6 +341,14 @@ namespace PPGT.LobbySystem
 						PPGT.UI.DialogBox.Show(new PPGT.UI.DialogBox.Message("Kicked", reason, null, null));
 						break;
 					}
+
+					case ControlOp.S2C_IslandAuthority:
+						IslandAuthority.HandleIslandAuthority(r);
+						break;
+
+					case ControlOp.S2C_BalancerScores:
+						IslandAuthority.HandleBalancerScores(r);
+						break;
 				}
 			}
 		}

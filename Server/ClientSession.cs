@@ -22,6 +22,38 @@ public sealed class ClientSession : IAsyncDisposable
 	public IPEndPoint? UdpEndPoint { get; set; }
 	public DateTime LastSeenUtc { get; set; }
 
+	// Distributed physics balancer telemetry
+	public float EmaFps { get; private set; } = 60f;
+	public float FpsJitter { get; private set; }
+	public ushort ActiveBodies { get; private set; }
+	public ushort RttMs { get; private set; }
+	public bool HasTelemetry { get; private set; }
+
+	public void UpdateTelemetry(float emaFps, float fpsJitter, ushort activeBodies, ushort rttMs)
+	{
+		EmaFps = Math.Clamp(emaFps, 1f, 1000f);
+		FpsJitter = Math.Clamp(fpsJitter, 0f, 500f);
+		ActiveBodies = activeBodies;
+		RttMs = rttMs;
+		HasTelemetry = true;
+	}
+
+	public float ComputeBalancerScore()
+	{
+		if (!HasTelemetry)
+		{
+			return 50f;
+		}
+		if (EmaFps < 45f)
+		{
+			return 0f;
+		}
+		float effectiveFps = Math.Max(1f, EmaFps - 1.5f * FpsJitter);
+		float loadFactor = 1f + 0.015f * ActiveBodies;
+		float rttPenalty = Math.Min(0.4f, RttMs * 0.001f);
+		return (effectiveFps / loadFactor) * (1f - rttPenalty);
+	}
+
 	public CancellationToken CancellationToken => _cts.Token;
 
 	public ClientSession(uint playerId, uint udpToken, TcpClient tcp)

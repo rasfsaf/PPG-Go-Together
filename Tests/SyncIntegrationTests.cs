@@ -338,5 +338,125 @@ namespace PPGT.SmokeTests
 				cts.Cancel();
 			}
 		}
+
+		private static (uint ownerId, uint epoch, uint[] objectIds) ReadNextIslandAuthority(TestClient client)
+		{
+			while (true)
+			{
+				var (kind, payload) = client.ReadNextTcpFrame();
+				if (kind != FrameKind.Control) continue;
+				using var ms = new MemoryStream(payload);
+				using var r = new BinaryReader(ms);
+				var op = (ControlOp)r.ReadByte();
+				if (op == ControlOp.S2C_IslandAuthority)
+				{
+					uint owner = r.ReadUInt32();
+					uint epoch = r.ReadUInt32();
+					ushort count = r.ReadUInt16();
+					uint[] ids = new uint[count];
+					for (int i = 0; i < count; i++) ids[i] = r.ReadUInt32();
+					return (owner, epoch, ids);
+				}
+			}
+		}
+
+		[Fact]
+		public async Task SixPlayerRoom_AndFpsStabilityBalancer_AssignsToBestStableClient()
+		{
+			int tcpPort = GetFreePort();
+			int udpPort = GetFreePort();
+			var config = new ServerConfig { BindAddress = "127.0.0.1", TcpPort = tcpPort, UdpPort = udpPort, StrictVersionCheck = true };
+
+			using var cts = new CancellationTokenSource();
+			await using var server = new RelayServer(config);
+			_ = server.RunAsync(cts.Token);
+			await Task.Delay(150);
+
+			try
+			{
+				var clients = new List<TestClient>();
+				var host = new TestClient(tcpPort, udpPort);
+				host.SendCreateRoom("1.28", "2.0.0", 6);
+				host.ReadWelcome();
+				clients.Add(host);
+
+				for (int i = 1; i < 6; i++)
+				{
+					var c = new TestClient(tcpPort, udpPort);
+					c.SendJoinRoom(host.RoomCode, "1.28", "2.0.0");
+					c.ReadWelcome();
+					clients.Add(c);
+				}
+
+				// Client 0 (host): weak 35 FPS
+				clients[0].SendControl(ControlOp.C2S_ClientTelemetry, w => { w.Write(35f); w.Write(2f); w.Write((ushort)0); w.Write((ushort)10); });
+				// Client 1: high 120 FPS but unstable (jitter=50)
+				clients[1].SendControl(ControlOp.C2S_ClientTelemetry, w => { w.Write(120f); w.Write(50f); w.Write((ushort)0); w.Write((ushort)10); });
+				// Client 2: stable 95 FPS (jitter=1.5) -> should win!
+				clients[2].SendControl(ControlOp.C2S_ClientTelemetry, w => { w.Write(95f); w.Write(1.5f); w.Write((ushort)0); w.Write((ushort)10); });
+				await Task.Delay(100);
+
+				// Weak host spawns object 9001 with assignToBestIfUnowned=true
+				clients[0].SendControl(ControlOp.C2S_ClaimIsland, w =>
+				{
+					w.Write(0U);
+					w.Write(true);
+					w.Write((ushort)1);
+					w.Write(9001U);
+				});
+
+				var (ownerId, epoch1, ids) = ReadNextIslandAuthority(clients[2]);
+				Assert.Equal(clients[2].PlayerId, ownerId);
+				Assert.True(epoch1 > 1U);
+				Assert.Equal(new[] { 9001U }, ids);
+
+				// Drain epoch1 broadcast on clients[0] before checking epoch2
+				var (c0Owner1, c0Epoch1, _) = ReadNextIslandAuthority(clients[0]);
+				Assert.Equal(clients[2].PlayerId, c0Owner1);
+				Assert.Equal(epoch1, c0Epoch1);
+
+				// Stale epoch claim from client 1 (expectedEpoch = epoch1 - 1) must be rejected;
+				// valid claim from client 3 with expectedEpoch = epoch1 must succeed with epoch2 > epoch1
+				clients[1].SendControl(ControlOp.C2S_ClaimIsland, w =>
+				{
+					w.Write(epoch1 - 1);
+					w.Write(false);
+					w.Write((ushort)1);
+					w.Write(9001U);
+				});
+				clients[3].SendControl(ControlOp.C2S_ClaimIsland, w =>
+				{
+					w.Write(epoch1);
+					w.Write(false);
+					w.Write((ushort)1);
+					w.Write(9001U);
+				});
+
+				var (owner2, epoch2, _) = ReadNextIslandAuthority(clients[0]);
+				Assert.Equal(clients[3].PlayerId, owner2);
+				Assert.True(epoch2 > epoch1);
+
+				// Drain epoch2 on clients[2] before disconnect redistribution check
+				var (c2Owner2, c2Epoch2, _) = ReadNextIslandAuthority(clients[2]);
+				Assert.Equal(clients[3].PlayerId, c2Owner2);
+				Assert.Equal(epoch2, c2Epoch2);
+
+				// Disconnect owner (client 3) -> server redistributes 9001 to best remaining healthy client (client 2)
+				clients[3].Dispose();
+				var (owner3, epoch3, reassigned) = ReadNextIslandAuthority(clients[2]);
+				Assert.Equal(clients[2].PlayerId, owner3);
+				Assert.True(epoch3 > epoch2);
+				Assert.Equal(new[] { 9001U }, reassigned);
+
+				foreach (var c in clients)
+				{
+					try { c.Dispose(); } catch { }
+				}
+			}
+			finally
+			{
+				cts.Cancel();
+			}
+		}
 	}
 }

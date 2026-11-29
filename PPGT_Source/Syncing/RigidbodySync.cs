@@ -38,6 +38,7 @@ namespace PPGT.Syncing
 
 			if (this.NetworkPhysicalObject.IsMine)
 			{
+				IslandAuthority.CheckLookaheadMerge(this.NetworkPhysicalObject, rb);
 				this.m_SendTimer += Time.fixedUnscaledDeltaTime;
 				if (this.m_SendTimer >= Settings.ObjectsPacketPerSecTime)
 				{
