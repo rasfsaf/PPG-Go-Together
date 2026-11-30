@@ -80,20 +80,35 @@ namespace PPGT.Syncing
 				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 			}
 
-			// If no host packet arrived for >0.25s (up to 2s), let local Box2D physics predict forward naturally with collisions
-			if (elapsed > 0.25f)
+			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f;
+			// If a moving body has no host packet for >0.25s, let local Box2D physics predict forward naturally with collisions.
+			// Settled/stationary bodies always stay anchored to their last host pose so attachments/ragdolls don't drift.
+			if (!isNearlyStationary && elapsed > 0.25f)
 			{
 				return;
 			}
 
-			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f;
-			Vector2 gravity = (rb.bodyType == RigidbodyType2D.Dynamic && !isNearlyStationary)
-				? Physics2D.gravity * rb.gravityScale
-				: Vector2.zero;
-			Vector2 nextPos = this.m_TargetPosition + this.m_TargetVelocity * elapsed + 0.5f * gravity * (elapsed * elapsed);
-			Vector2 nextVel = this.m_TargetVelocity + gravity * elapsed;
-			float nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * elapsed;
-			float nextAngVel = this.m_TargetAngularVelocity;
+			Vector2 nextPos;
+			Vector2 nextVel;
+			float nextRot;
+			float nextAngVel;
+			if (isNearlyStationary)
+			{
+				nextPos = this.m_TargetPosition;
+				nextVel = Vector2.zero;
+				nextRot = this.m_TargetRotation;
+				nextAngVel = 0f;
+			}
+			else
+			{
+				Vector2 gravity = rb.bodyType == RigidbodyType2D.Dynamic
+					? Physics2D.gravity * rb.gravityScale
+					: Vector2.zero;
+				nextPos = this.m_TargetPosition + this.m_TargetVelocity * elapsed + 0.5f * gravity * (elapsed * elapsed);
+				nextVel = this.m_TargetVelocity + gravity * elapsed;
+				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * elapsed;
+				nextAngVel = this.m_TargetAngularVelocity;
+			}
 
 			bool hasJoints = this.m_IsLimb || base.GetComponent<Joint2D>() != null;
 			PhysicsNormalizer.ApplyRemoteCorrection(rb, nextPos, nextVel, nextRot, nextAngVel, hasJoints, isNearlyStationary);

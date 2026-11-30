@@ -81,15 +81,18 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			// Zone of peace: let Box2D handle resting contacts and joint constraints natively
-			if (!isNearlyStationary && posError < DeadbandPos && velError < DeadbandVel && rotError < DeadbandRotDeg)
+			// Zone of peace: let Box2D handle resting contacts and joint constraints natively once aligned
+			if (posError < DeadbandPos && velError < DeadbandVel && rotError < DeadbandRotDeg)
 			{
 				return;
 			}
 
 			float dt = Mathf.Max(Time.fixedDeltaTime, 0.001f);
-			float gain = hasJoints ? Mathf.Min(10f, 0.30f / dt) : Mathf.Min(25f, 0.60f / dt);
-			float maxCorr = hasJoints ? MaxJointCorrectionSpeed : MaxCorrectionSpeed;
+			bool largeJointDrift = hasJoints && (posError > 0.35f || rotError > 12.0f);
+			float gain = hasJoints
+				? (largeJointDrift ? Mathf.Min(16f, 0.45f / dt) : Mathf.Min(10f, 0.30f / dt))
+				: Mathf.Min(25f, 0.60f / dt);
+			float maxCorr = hasJoints && !largeJointDrift ? MaxJointCorrectionSpeed : MaxCorrectionSpeed;
 
 			Vector2 posCorrectionVel = Vector2.ClampMagnitude((nextPos - rb.position) * gain, maxCorr);
 			Vector2 gravityComp = isNearlyStationary ? -Physics2D.gravity * (rb.gravityScale * dt) : Vector2.zero;
@@ -100,9 +103,10 @@ namespace PPGT.Syncing
 
 			if (hasJoints && !isNearlyStationary)
 			{
+				float blend = largeJointDrift ? 0.65f : 0.35f;
 				// Blend gently on jointed/ragdoll bodies so Box2D joint solver isn't overridden
-				rb.velocity = Vector2.Lerp(rb.velocity, targetVel, 0.35f);
-				rb.angularVelocity = Mathf.Lerp(rb.angularVelocity, targetAngVel, 0.35f);
+				rb.velocity = Vector2.Lerp(rb.velocity, targetVel, blend);
+				rb.angularVelocity = Mathf.Lerp(rb.angularVelocity, targetAngVel, blend);
 			}
 			else
 			{
