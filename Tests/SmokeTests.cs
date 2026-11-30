@@ -315,9 +315,9 @@ namespace PPGT.SmokeTests
 		}
 
 		[Fact]
-		public void Protocol_PacketType_Has79Entries()
+		public void Protocol_PacketType_Has80Entries()
 		{
-			Assert.Equal(79, Enum.GetValues(typeof(PacketType)).Length);
+			Assert.Equal(80, Enum.GetValues(typeof(PacketType)).Length);
 		}
 	}
 

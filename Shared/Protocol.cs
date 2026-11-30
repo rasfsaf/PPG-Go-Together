@@ -84,7 +84,8 @@ namespace PPGT.PacketSystem
 		CreateSliderWire = 75,
 		ObjectEmpHit = 76,
 		ObjectExtinguish = 77,
-		FirearmShoot = 78
+		FirearmShoot = 78,
+		JointSnap = 79
 	}
 }
 

@@ -125,6 +125,7 @@
     <Compile Include="PacketSystem\Handlers\HideContraptionOutlineHandler.cs" />
     <Compile Include="PacketSystem\Handlers\HoverDestroyHandler.cs" />
     <Compile Include="PacketSystem\Handlers\JointBreakHandler.cs" />
+    <Compile Include="PacketSystem\Handlers\JointSnapHandler.cs" />
     <Compile Include="PacketSystem\Handlers\KickHandler.cs" />
     <Compile Include="PacketSystem\Handlers\LimbBoneHandler.cs" />
     <Compile Include="PacketSystem\Handlers\LimbCrushHandler.cs" />

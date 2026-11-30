@@ -1706,6 +1706,70 @@ namespace PPGT
 			Patcher.ActiveSettingCategory = cat;
 		}
 
+		private static int _remoteJointSnapDepth;
+
+		internal static bool IsApplyingRemoteJointSnap => _remoteJointSnapDepth > 0;
+
+		internal static IDisposable BeginRemoteJointSnapScope()
+		{
+			_remoteJointSnapDepth++;
+			return new RemoteJointSnapScope();
+		}
+
+		private sealed class RemoteJointSnapScope : IDisposable
+		{
+			private bool _disposed;
+			public void Dispose()
+			{
+				if (!_disposed)
+				{
+					_disposed = true;
+					if (_remoteJointSnapDepth > 0) _remoteJointSnapDepth--;
+				}
+			}
+		}
+
+		[HarmonyPatch(typeof(GoreStringBehaviour), "DestroyJoint")]
+		[HarmonyPostfix]
+		private static void PostfixGoreDestroyJoint(GoreStringBehaviour __instance)
+		{
+			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost || IsApplyingRemoteJointSnap || __instance == null)
+			{
+				return;
+			}
+			UniqueObject uo = __instance.GetComponent<UniqueObject>() ?? __instance.GetComponentInParent<UniqueObject>();
+			if (uo != null)
+			{
+				Packet packet = new Packet(PacketType.JointSnap);
+				packet.Write((byte)0);
+				packet.Write(uo.ID);
+				packet.Write(0U);
+				packet.SendToEveryone(1);
+			}
+		}
+
+		[HarmonyPatch(typeof(WireBehaviour), "JointBroken")]
+		[HarmonyPostfix]
+		private static void PostfixWireJointBroken(WireBehaviour __instance)
+		{
+			if (!LobbyManager.LobbyIsExists || !LobbyManager.IsHost || IsApplyingRemoteJointSnap || __instance == null)
+			{
+				return;
+			}
+			UniqueObject uoA = __instance.GetComponent<UniqueObject>() ?? __instance.GetComponentInParent<UniqueObject>();
+			if (uoA != null)
+			{
+				UniqueObject uoB = __instance.otherPhysicalBehaviour != null
+					? (__instance.otherPhysicalBehaviour.GetComponent<UniqueObject>() ?? __instance.otherPhysicalBehaviour.GetComponentInParent<UniqueObject>())
+					: null;
+				Packet packet = new Packet(PacketType.JointSnap);
+				packet.Write((byte)1);
+				packet.Write(uoA.ID);
+				packet.Write(uoB != null ? uoB.ID : 0U);
+				packet.SendToEveryone(1);
+			}
+		}
+
 		private static int _remoteFirearmDepth;
 
 		internal static bool IsApplyingRemoteFirearmShoot => _remoteFirearmDepth > 0;

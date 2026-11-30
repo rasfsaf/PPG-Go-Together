@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Reflection;
 using PPGT.LobbySystem;
 using PPGT.PacketSystem;
 using UnityEngine;
@@ -10,6 +11,9 @@ namespace PPGT.Syncing
 	[SkipSerialisation]
 	internal class JointSync : MonoBehaviour
 	{
+		private static readonly MethodInfo DestroyGoreJointMethod = typeof(GoreStringBehaviour).GetMethod("DestroyJoint", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+		private static readonly MethodInfo WireJointBrokenMethod = typeof(WireBehaviour).GetMethod("JointBroken", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
 		private struct BreakLimits
 		{
 			internal float Force;
@@ -33,9 +37,35 @@ namespace PPGT.Syncing
 			bool isOwner = this._npo != null ? this._npo.IsMine : LobbyManager.IsHost;
 			if (!isOwner)
 			{
+				GoreStringBehaviour[] gores = this.GetComponents<GoreStringBehaviour>();
+				for (int g = 0; g < gores.Length; g++)
+				{
+					GoreStringBehaviour gore = gores[g];
+					if (gore != null && gore.Joint != null)
+					{
+						if (gore.Other == null || Vector2.Distance(this.transform.position, gore.Other.position) > 4.0f)
+						{
+							if (DestroyGoreJointMethod != null)
+							{
+								DestroyGoreJointMethod.Invoke(gore, null);
+							}
+						}
+					}
+				}
+
 				foreach (Joint2D j in this.GetComponents<Joint2D>())
 				{
 					if (j == null) continue;
+					bool isGoreJoint = false;
+					for (int g = 0; g < gores.Length; g++)
+					{
+						if (gores[g] != null && gores[g].Joint == j)
+						{
+							isGoreJoint = true;
+							break;
+						}
+					}
+					if (isGoreJoint) continue;
 					if (!float.IsPositiveInfinity(j.breakForce) || !float.IsPositiveInfinity(j.breakTorque))
 					{
 						if (!this._savedLimits.ContainsKey(j))
@@ -44,6 +74,17 @@ namespace PPGT.Syncing
 						}
 						j.breakForce = float.PositiveInfinity;
 						j.breakTorque = float.PositiveInfinity;
+					}
+				}
+
+				foreach (WireBehaviour wire in this.GetComponents<WireBehaviour>())
+				{
+					if (wire != null && wire.untypedJoint != null && wire.untypedJoint.connectedBody == null && wire.otherPhysicalBehaviour == null)
+					{
+						if (WireJointBrokenMethod != null)
+						{
+							WireJointBrokenMethod.Invoke(wire, null);
+						}
 					}
 				}
 			}
