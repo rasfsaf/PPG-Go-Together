@@ -110,7 +110,13 @@ namespace PPGT.Syncing
 				nextAngVel = this.m_TargetAngularVelocity;
 			}
 
-			bool hasJoints = this.m_IsLimb || base.GetComponent<Joint2D>() != null;
+			float now = Time.unscaledTime;
+			if (!this.m_IsLimb && now >= this.m_NextJointCheckTime)
+			{
+				this.m_NextJointCheckTime = now + 0.25f;
+				this.m_HasCachedJoint = base.GetComponent<Joint2D>() != null;
+			}
+			bool hasJoints = this.m_IsLimb || this.m_HasCachedJoint;
 			PhysicsNormalizer.ApplyRemoteCorrection(rb, nextPos, nextVel, nextRot, nextAngVel, hasJoints, isNearlyStationary);
 		}
 
@@ -261,6 +267,8 @@ namespace PPGT.Syncing
 
 		private bool m_Initialized;
 		private bool m_IsLimb;
+		private bool m_HasCachedJoint;
+		private float m_NextJointCheckTime;
 		private bool m_HasSeq;
 		private ushort m_SendSeq;
 		private ushort m_LastRecvSeq;

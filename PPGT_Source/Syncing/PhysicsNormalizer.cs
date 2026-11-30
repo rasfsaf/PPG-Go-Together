@@ -48,12 +48,19 @@ namespace PPGT.Syncing
 
 			if (rb.bodyType == RigidbodyType2D.Dynamic)
 			{
-				float speedSq = Mathf.Max(rb.velocity.sqrMagnitude, nextVel.sqrMagnitude);
-				if (speedSq > 25f && rb.collisionDetectionMode != CollisionDetectionMode2D.Continuous)
+				if (!hasJoints)
 				{
-					rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+					float speedSq = Mathf.Max(rb.velocity.sqrMagnitude, nextVel.sqrMagnitude);
+					if (speedSq > 100f && rb.collisionDetectionMode != CollisionDetectionMode2D.Continuous)
+					{
+						rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+					}
+					else if (speedSq < 25f && rb.collisionDetectionMode == CollisionDetectionMode2D.Continuous)
+					{
+						rb.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
+					}
 				}
-				else if (speedSq < 9f && rb.collisionDetectionMode == CollisionDetectionMode2D.Continuous)
+				else if (rb.collisionDetectionMode == CollisionDetectionMode2D.Continuous)
 				{
 					rb.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
 				}
