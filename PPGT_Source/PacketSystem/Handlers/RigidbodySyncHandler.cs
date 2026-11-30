@@ -25,10 +25,12 @@ namespace PPGT.PacketSystem.Handlers
 			Vector2 vector2 = packet.ReadVector2();
 			float num2 = packet.ReadFloat();
 			float num3 = packet.ReadFloat();
+			bool hasSeq = packet.UnreadLength >= 2;
+			ushort seq = hasSeq ? packet.ReadUShort() : (ushort)0;
 			NetworkPhysicalObject networkPhysicalObject;
 			if (NetworkPhysicalObject.TryGet(num, out networkPhysicalObject) && !networkPhysicalObject.IsMine)
 			{
-				networkPhysicalObject.RigidbodySync.Receive(vector, vector2, num2, num3);
+				networkPhysicalObject.RigidbodySync.Receive(vector, vector2, num2, num3, seq, hasSeq);
 			}
 		}
 	}

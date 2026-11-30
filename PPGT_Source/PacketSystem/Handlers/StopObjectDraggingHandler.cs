@@ -23,6 +23,10 @@ namespace PPGT.PacketSystem.Handlers
 			if (NetworkPhysicalObject.TryGet(packet.ReadUInt(), out networkPhysicalObject))
 			{
 				networkPhysicalObject.IsMine = PPGT.LobbySystem.LobbyManager.IsHost;
+				if (networkPhysicalObject.RigidbodySync != null)
+				{
+					networkPhysicalObject.RigidbodySync.ResetSequence();
+				}
 			}
 		}
 	}

@@ -23,6 +23,10 @@ namespace PPGT.PacketSystem.Handlers
 			if (NetworkPhysicalObject.TryGet(packet.ReadUInt(), out networkPhysicalObject))
 			{
 				networkPhysicalObject.IsMine = false;
+				if (networkPhysicalObject.RigidbodySync != null)
+				{
+					networkPhysicalObject.RigidbodySync.ResetSequence();
+				}
 			}
 		}
 	}

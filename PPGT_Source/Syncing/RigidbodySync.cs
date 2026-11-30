@@ -80,13 +80,6 @@ namespace PPGT.Syncing
 				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
 			}
 
-			if (rb.bodyType == RigidbodyType2D.Dynamic
-				&& (rb.velocity.sqrMagnitude > 25f || this.m_TargetVelocity.sqrMagnitude > 25f)
-				&& rb.collisionDetectionMode != CollisionDetectionMode2D.Continuous)
-			{
-				rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-			}
-
 			// If no host packet arrived for >0.25s (up to 2s), let local Box2D physics predict forward naturally with collisions
 			if (elapsed > 0.25f)
 			{
@@ -102,31 +95,8 @@ namespace PPGT.Syncing
 			float nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * elapsed;
 			float nextAngVel = this.m_TargetAngularVelocity;
 
-			float posError = Vector2.Distance(rb.position, nextPos);
-			if (posError > 4.0f)
-			{
-				rb.position = nextPos;
-				rb.rotation = nextRot;
-				rb.velocity = nextVel;
-				rb.angularVelocity = nextAngVel;
-			}
-			else if (rb.bodyType == RigidbodyType2D.Kinematic)
-			{
-				rb.MovePosition(nextPos);
-				rb.MoveRotation(nextRot);
-				rb.velocity = nextVel;
-				rb.angularVelocity = nextAngVel;
-			}
-			else
-			{
-				float dt = Mathf.Max(Time.fixedDeltaTime, 0.001f);
-				float gain = Mathf.Min(25f, 0.6f / dt);
-				Vector2 posCorrectionVel = (nextPos - rb.position) * gain;
-				Vector2 gravityComp = isNearlyStationary ? -Physics2D.gravity * (rb.gravityScale * dt) : Vector2.zero;
-				float rotDiff = Mathf.DeltaAngle(rb.rotation, nextRot);
-				rb.velocity = nextVel + posCorrectionVel + gravityComp;
-				rb.angularVelocity = nextAngVel + rotDiff * gain;
-			}
+			bool hasJoints = this.m_IsLimb || base.GetComponent<Joint2D>() != null;
+			PhysicsNormalizer.ApplyRemoteCorrection(rb, nextPos, nextVel, nextRot, nextAngVel, hasJoints, isNearlyStationary);
 		}
 
 		internal void Initialize(NetworkPhysicalObject networkPhysicalObject)
@@ -141,26 +111,31 @@ namespace PPGT.Syncing
 			this.m_ReceivedVelocity = (this.m_TargetVelocity = (this.m_LastVelocity = rb.velocity));
 			this.m_ReceivedRotation = (this.m_TargetRotation = (this.m_LastRotation = rb.rotation));
 			this.m_ReceivedAngularVelocity = (this.m_TargetAngularVelocity = (this.m_LastAngularVelocity = rb.angularVelocity));
+			this.m_IsLimb = base.GetComponent<LimbBehaviour>() != null;
 			this.m_Initialized = true;
 		}
 
-		private static bool IsFinite(Vector2 v)
+		internal void ResetSequence()
 		{
-			return !float.IsNaN(v.x) && !float.IsInfinity(v.x) && !float.IsNaN(v.y) && !float.IsInfinity(v.y);
+			this.m_HasSeq = false;
 		}
 
-		private static bool IsFinite(float f)
+		internal void Receive(Vector2 position, Vector2 velocity, float rotation, float angularVelocity, ushort seq = 0, bool hasSeq = false)
 		{
-			return !float.IsNaN(f) && !float.IsInfinity(f);
-		}
-
-		internal void Receive(Vector2 position, Vector2 velocity, float rotation, float angularVelocity)
-		{
-			if (!this.m_Initialized || !IsFinite(position) || !IsFinite(velocity) || !IsFinite(rotation) || !IsFinite(angularVelocity))
+			if (!this.m_Initialized || !PhysicsNormalizer.IsFinite(position) || !PhysicsNormalizer.IsFinite(velocity) || !PhysicsNormalizer.IsFinite(rotation) || !PhysicsNormalizer.IsFinite(angularVelocity))
 			{
 				return;
 			}
 			float now = Time.unscaledTime;
+			if (hasSeq && this.m_HasSeq && (now - this.m_ReceiveTime <= 0.25f) && (short)(seq - this.m_LastRecvSeq) <= 0)
+			{
+				return;
+			}
+			if (hasSeq)
+			{
+				this.m_LastRecvSeq = seq;
+				this.m_HasSeq = true;
+			}
 			if (this.m_Snapshots.Count == 0 && now - this.m_ReceiveTime > 0.25f)
 			{
 				Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
@@ -255,7 +230,7 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
-			if (!IsFinite(rb.position) || !IsFinite(velocity) || !IsFinite(rb.rotation) || !IsFinite(angularVelocity))
+			if (!PhysicsNormalizer.IsFinite(rb.position) || !PhysicsNormalizer.IsFinite(velocity) || !PhysicsNormalizer.IsFinite(rb.rotation) || !PhysicsNormalizer.IsFinite(angularVelocity))
 			{
 				return;
 			}
@@ -265,10 +240,15 @@ namespace PPGT.Syncing
 			packet.Write(velocity);
 			packet.Write(rb.rotation);
 			packet.Write(angularVelocity);
+			packet.Write(++this.m_SendSeq);
 			packet.SendToEveryone(reliable ? 1 : 0, 1);
 		}
 
 		private bool m_Initialized;
+		private bool m_IsLimb;
+		private bool m_HasSeq;
+		private ushort m_SendSeq;
+		private ushort m_LastRecvSeq;
 		private bool m_HasReceivedPacket;
 		private bool m_WasMoving;
 		private float m_SendTimer;

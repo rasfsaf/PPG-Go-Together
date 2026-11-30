@@ -1,0 +1,114 @@
+using UnityEngine;
+
+namespace PPGT.Syncing
+{
+	/// <summary>
+	/// Normalizes incoming network physics targets before applying them to Box2D
+	/// so resting contacts, joints, and ragdolls remain stable without explosive impulses.
+	/// </summary>
+	internal static class PhysicsNormalizer
+	{
+		private const float DeadbandPos = 0.015f;
+		private const float DeadbandVel = 0.15f;
+		private const float DeadbandRotDeg = 1.0f;
+		private const float TeleportThreshold = 4.0f;
+		private const float MaxCorrectionSpeed = 18.0f;
+		private const float MaxJointCorrectionSpeed = 12.0f;
+		private const float MaxLinearSpeed = 120.0f;
+		private const float MaxAngularSpeed = 720.0f;
+
+		internal static bool IsFinite(Vector2 v)
+		{
+			return !float.IsNaN(v.x) && !float.IsInfinity(v.x) && !float.IsNaN(v.y) && !float.IsInfinity(v.y);
+		}
+
+		internal static bool IsFinite(float f)
+		{
+			return !float.IsNaN(f) && !float.IsInfinity(f);
+		}
+
+		internal static void ApplyRemoteCorrection(
+			Rigidbody2D rb,
+			Vector2 nextPos,
+			Vector2 nextVel,
+			float nextRot,
+			float nextAngVel,
+			bool hasJoints,
+			bool isNearlyStationary)
+		{
+			if (!IsFinite(nextPos) || !IsFinite(nextVel) || !IsFinite(nextRot) || !IsFinite(nextAngVel))
+			{
+				return;
+			}
+
+			if (rb.interpolation != RigidbodyInterpolation2D.Interpolate)
+			{
+				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+			}
+
+			if (rb.bodyType == RigidbodyType2D.Dynamic)
+			{
+				float speedSq = Mathf.Max(rb.velocity.sqrMagnitude, nextVel.sqrMagnitude);
+				if (speedSq > 25f && rb.collisionDetectionMode != CollisionDetectionMode2D.Continuous)
+				{
+					rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+				}
+				else if (speedSq < 9f && rb.collisionDetectionMode == CollisionDetectionMode2D.Continuous)
+				{
+					rb.collisionDetectionMode = CollisionDetectionMode2D.Discrete;
+				}
+			}
+
+			float posError = Vector2.Distance(rb.position, nextPos);
+			float velError = Vector2.Distance(rb.velocity, nextVel);
+			float rotError = Mathf.Abs(Mathf.DeltaAngle(rb.rotation, nextRot));
+
+			if (posError > TeleportThreshold)
+			{
+				rb.position = nextPos;
+				rb.rotation = nextRot;
+				rb.velocity = Vector2.ClampMagnitude(nextVel, MaxLinearSpeed);
+				rb.angularVelocity = Mathf.Clamp(nextAngVel, -MaxAngularSpeed, MaxAngularSpeed);
+				return;
+			}
+
+			if (rb.bodyType == RigidbodyType2D.Kinematic)
+			{
+				rb.MovePosition(nextPos);
+				rb.MoveRotation(nextRot);
+				rb.velocity = Vector2.ClampMagnitude(nextVel, MaxLinearSpeed);
+				rb.angularVelocity = Mathf.Clamp(nextAngVel, -MaxAngularSpeed, MaxAngularSpeed);
+				return;
+			}
+
+			// Zone of peace: let Box2D handle resting contacts and joint constraints natively
+			if (!isNearlyStationary && posError < DeadbandPos && velError < DeadbandVel && rotError < DeadbandRotDeg)
+			{
+				return;
+			}
+
+			float dt = Mathf.Max(Time.fixedDeltaTime, 0.001f);
+			float gain = hasJoints ? Mathf.Min(10f, 0.30f / dt) : Mathf.Min(25f, 0.60f / dt);
+			float maxCorr = hasJoints ? MaxJointCorrectionSpeed : MaxCorrectionSpeed;
+
+			Vector2 posCorrectionVel = Vector2.ClampMagnitude((nextPos - rb.position) * gain, maxCorr);
+			Vector2 gravityComp = isNearlyStationary ? -Physics2D.gravity * (rb.gravityScale * dt) : Vector2.zero;
+			float rotDiff = Mathf.DeltaAngle(rb.rotation, nextRot);
+
+			Vector2 targetVel = Vector2.ClampMagnitude(nextVel + posCorrectionVel + gravityComp, MaxLinearSpeed);
+			float targetAngVel = Mathf.Clamp(nextAngVel + rotDiff * gain, -MaxAngularSpeed, MaxAngularSpeed);
+
+			if (hasJoints && !isNearlyStationary)
+			{
+				// Blend gently on jointed/ragdoll bodies so Box2D joint solver isn't overridden
+				rb.velocity = Vector2.Lerp(rb.velocity, targetVel, 0.35f);
+				rb.angularVelocity = Mathf.Lerp(rb.angularVelocity, targetAngVel, 0.35f);
+			}
+			else
+			{
+				rb.velocity = targetVel;
+				rb.angularVelocity = targetAngVel;
+			}
+		}
+	}
+}

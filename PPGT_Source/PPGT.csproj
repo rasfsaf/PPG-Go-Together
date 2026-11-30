@@ -203,6 +203,7 @@
     <Compile Include="Syncing\PowersSync.cs" />
     <Compile Include="Syncing\RandomSpriteSync.cs" />
     <Compile Include="Syncing\ResizeHandlesSync.cs" />
+    <Compile Include="Syncing\PhysicsNormalizer.cs" />
     <Compile Include="Syncing\RigidbodySync.cs" />
     <Compile Include="Syncing\SyncCore.cs" />
     <Compile Include="Syncing\TimeSync.cs" />
