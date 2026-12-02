@@ -34,7 +34,7 @@ public sealed class ClientSession : IAsyncDisposable
 		RemoteAddress = tcp.Client.RemoteEndPoint?.ToString() ?? "unknown";
 		LastSeenUtc = DateTime.UtcNow;
 
-		_sendQueue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(2048)
+		_sendQueue = Channel.CreateBounded<byte[]>(new BoundedChannelOptions(16384)
 		{
 			SingleReader = true,
 			SingleWriter = false,
@@ -49,13 +49,24 @@ public sealed class ClientSession : IAsyncDisposable
 		LastSeenUtc = DateTime.UtcNow;
 	}
 
+	private long _droppedTcpCount;
+
 	public bool TryEnqueueTcp(byte[] payload)
 	{
 		if (Volatile.Read(ref _disposed) != 0)
 		{
 			return false;
 		}
-		return _sendQueue.Writer.TryWrite(payload);
+		if (!_sendQueue.Writer.TryWrite(payload))
+		{
+			long dropped = Interlocked.Increment(ref _droppedTcpCount);
+			if (dropped == 1 || dropped % 100 == 0)
+			{
+				Console.Error.WriteLine($"[Server] TCP send queue full for playerId={PlayerId} (dropped={dropped})");
+			}
+			return false;
+		}
+		return true;
 	}
 
 	public async Task RunWriterLoopAsync()

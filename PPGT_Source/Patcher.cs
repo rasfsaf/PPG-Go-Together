@@ -2012,6 +2012,10 @@ namespace PPGT
 					return;
 				}
 				byte[] array = Patcher.Serializer.Serialize<ContraptionOutline>(contraptionOutline);
+				if (array.Length > 524288)
+				{
+					return;
+				}
 				Packet packet = new Packet(PacketType.ShowContraptionOutline);
 				packet.WritePlayerId(LobbyManager.MyPlayerId);
 				packet.Write(flipped);
@@ -2044,12 +2048,15 @@ namespace PPGT
 				if (InputSystem.Down("paste") && ClipboardControllerBehaviour.Main.ObjectStateInClipboard != null && ClipboardControllerBehaviour.Main.ObjectStateInClipboard.Any && ClipboardControllerBehaviour.Main.ObjectStateInClipboard.Outline != null)
 				{
 					byte[] array = Patcher.Serializer.Serialize<ContraptionOutline>(ClipboardControllerBehaviour.Main.ObjectStateInClipboard.Outline);
-					Packet packet = new Packet(PacketType.ShowContraptionOutline);
-					packet.WritePlayerId(LobbyManager.MyPlayerId);
-					packet.Write(false);
-					packet.Write(array.Length);
-					packet.Write(array);
-					packet.SendToEveryone(1);
+					if (array.Length <= 524288)
+					{
+						Packet packet = new Packet(PacketType.ShowContraptionOutline);
+						packet.WritePlayerId(LobbyManager.MyPlayerId);
+						packet.Write(false);
+						packet.Write(array.Length);
+						packet.Write(array);
+						packet.SendToEveryone(1);
+					}
 				}
 				if (InputSystem.Up("paste") && ClipboardControllerBehaviour.Main.ObjectStateInClipboard != null && ClipboardControllerBehaviour.Main.ObjectStateInClipboard.Any)
 				{

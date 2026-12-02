@@ -241,7 +241,7 @@ namespace PPGT.Network
 			{
 				gen = Interlocked.Increment(ref Generation);
 				cts = new CancellationTokenSource();
-				sendQueue = new BlockingCollection<byte[]>(8192);
+				sendQueue = new BlockingCollection<byte[]>(16384);
 				Cts = cts;
 				SendQueue = sendQueue;
 			}
@@ -530,7 +530,10 @@ namespace PPGT.Network
 			}
 			try
 			{
-				q.TryAdd(frame);
+				if (!q.TryAdd(frame))
+				{
+					ModUtils.Log("[NET] TCP send queue full; dropped {0}B frame", frame != null ? frame.Length : 0);
+				}
 			}
 			catch
 			{

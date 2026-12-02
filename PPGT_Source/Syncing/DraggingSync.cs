@@ -16,12 +16,6 @@ namespace PPGT.Syncing
 		// (set) Token: 0x06000153 RID: 339 RVA: 0x000089D4 File Offset: 0x00006BD4
 		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
 
-		// Token: 0x06000154 RID: 340 RVA: 0x000089E0 File Offset: 0x00006BE0
-		private void Update()
-		{
-			// Legacy per-object fallback removed in favor of DragTool.OnSelect / OnDeselect + Joint2D graph traversal.
-		}
-
 		internal static void BeginGlobalDrag()
 		{
 			if (!LobbyManager.LobbyIsExists || LobbyManager.IsHost || !Settings.CanDragObjects)

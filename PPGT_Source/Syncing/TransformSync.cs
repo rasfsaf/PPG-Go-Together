@@ -20,10 +20,13 @@ namespace PPGT.Syncing
 			bool shouldUseTransformSync = Global.main.Paused || this.NetworkPhysicalObject.RigidbodySync == null;
 			if (!shouldUseTransformSync)
 			{
-				this.m_HasReceivedWhilePaused = false;
-				this.m_LastPosition = (this.m_TargetPosition = (this.m_ReceivedPosition = this.NetworkPhysicalObject.transform.position));
-				this.m_LastRotation = (this.m_TargetRotation = (this.m_ReceivedRotation = this.NetworkPhysicalObject.transform.rotation.eulerAngles.z));
-				this.m_ReceiveTime = Time.unscaledTime;
+				if (this.m_HasReceivedWhilePaused)
+				{
+					this.m_HasReceivedWhilePaused = false;
+					this.m_LastPosition = (this.m_TargetPosition = (this.m_ReceivedPosition = this.NetworkPhysicalObject.transform.position));
+					this.m_LastRotation = (this.m_TargetRotation = (this.m_ReceivedRotation = this.NetworkPhysicalObject.transform.rotation.eulerAngles.z));
+					this.m_ReceiveTime = Time.unscaledTime;
+				}
 				return;
 			}
 

@@ -20,6 +20,15 @@ namespace PPGT
 			CoroutineHost.Instance.StartCoroutine(NextFrameCoroutineImpl(action));
 		}
 
+		internal static Coroutine StartRoutine(System.Collections.IEnumerator routine)
+		{
+			if (CoroutineHost.Instance != null && routine != null)
+			{
+				return CoroutineHost.Instance.StartCoroutine(routine);
+			}
+			return null;
+		}
+
 		internal static void DelayedCoroutine(float seconds, Action action)
 		{
 			if (CoroutineHost.Instance != null)

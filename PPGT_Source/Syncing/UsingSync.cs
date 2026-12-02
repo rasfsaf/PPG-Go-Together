@@ -11,13 +11,21 @@ namespace PPGT.Syncing
 		private void Awake()
 		{
 			_phys = GetComponent<PhysicalBehaviour>();
+			enabled = false;
+		}
+
+		internal void SetContinuous(bool active, ushort channel = 0)
+		{
+			UseContinuous = active;
+			Channel = channel;
+			enabled = active;
 		}
 
 		private void Update()
 		{
 			if (!LobbyManager.LobbyIsExists)
 			{
-				UseContinuous = false;
+				SetContinuous(false);
 				return;
 			}
 			if (UseContinuous)

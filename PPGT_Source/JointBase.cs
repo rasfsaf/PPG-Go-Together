@@ -17,14 +17,17 @@ namespace PPGT
 		{
 			JointBase.LastId = 0U;
 			JointBase.Base.Clear();
+			JointBase.Reverse.Clear();
 		}
 
 		// Token: 0x06000040 RID: 64 RVA: 0x000032D2 File Offset: 0x000014D2
 		internal static uint Add(Joint2D joint)
 		{
-			if (!JointBase.Base.ContainsValue(joint))
+			if (joint != null && !JointBase.Reverse.ContainsKey(joint))
 			{
-				JointBase.Base.Add(JointBase.LastId++, joint);
+				uint id = JointBase.LastId++;
+				JointBase.Base.Add(id, joint);
+				JointBase.Reverse[joint] = id;
 			}
 			return JointBase.LastId;
 		}
@@ -32,13 +35,9 @@ namespace PPGT
 		// Token: 0x06000041 RID: 65 RVA: 0x00003300 File Offset: 0x00001500
 		internal static bool TryGetId(Joint2D joint, out uint id)
 		{
-			foreach (KeyValuePair<uint, Joint2D> keyValuePair in JointBase.Base)
+			if (joint != null && JointBase.Reverse.TryGetValue(joint, out id))
 			{
-				if (keyValuePair.Value == joint)
-				{
-					id = keyValuePair.Key;
-					return true;
-				}
+				return true;
 			}
 			id = 0U;
 			return false;
@@ -47,13 +46,9 @@ namespace PPGT
 		// Token: 0x06000042 RID: 66 RVA: 0x00003370 File Offset: 0x00001570
 		internal static bool TryGetJoint(uint id, out Joint2D joint)
 		{
-			foreach (KeyValuePair<uint, Joint2D> keyValuePair in JointBase.Base)
+			if (JointBase.Base.TryGetValue(id, out joint) && joint != null)
 			{
-				if (keyValuePair.Key == id)
-				{
-					joint = keyValuePair.Value;
-					return true;
-				}
+				return true;
 			}
 			joint = null;
 			return false;
@@ -62,13 +57,19 @@ namespace PPGT
 		// Token: 0x06000043 RID: 67 RVA: 0x000033D8 File Offset: 0x000015D8
 		internal static void Remove(uint id)
 		{
-			if (JointBase.Base.ContainsKey(id))
+			Joint2D joint;
+			if (JointBase.Base.TryGetValue(id, out joint))
 			{
 				JointBase.Base.Remove(id);
+				if (joint != null)
+				{
+					JointBase.Reverse.Remove(joint);
+				}
 			}
 		}
 
 		// Token: 0x04000024 RID: 36
 		private static readonly Dictionary<uint, Joint2D> Base = new Dictionary<uint, Joint2D>();
+		private static readonly Dictionary<Joint2D, uint> Reverse = new Dictionary<Joint2D, uint>();
 	}
 }

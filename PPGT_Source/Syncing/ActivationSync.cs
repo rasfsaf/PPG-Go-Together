@@ -146,8 +146,7 @@ namespace PPGT.Syncing
 			}
 
 			UsingSync usingSync = Utils.GetOrAddComponent<UsingSync>(go);
-			usingSync.Channel = channel;
-			usingSync.UseContinuous = true;
+			usingSync.SetContinuous(true, channel);
 		}
 
 		internal static void ApplyRemoteContinuousStop(uint id)
@@ -162,7 +161,7 @@ namespace PPGT.Syncing
 			UsingSync usingSync;
 			if (go.TryGetComponent<UsingSync>(out usingSync))
 			{
-				usingSync.UseContinuous = false;
+				usingSync.SetContinuous(false);
 			}
 		}
 

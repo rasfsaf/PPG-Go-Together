@@ -1,5 +1,8 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using PPGT.LobbySystem;
 using PPGT.PacketSystem;
 using PPGT.Syncing;
@@ -29,7 +32,8 @@ namespace PPGT
 
 		internal static void SendContraption(IEnumerable<ObjectState> objectStates, Vector2 position, bool flipped, uint baseId)
 		{
-			byte[] bytes = Patcher.Serializer.Serialize<IEnumerable<ObjectState>>(objectStates);
+			byte[] rawBytes = Patcher.Serializer.Serialize<IEnumerable<ObjectState>>(objectStates);
+			byte[] bytes = CompressBytes(rawBytes);
 			int chunkCount = bytes.Length / MaxChunkSize;
 			if (bytes.Length % MaxChunkSize != 0)
 			{
@@ -43,8 +47,27 @@ namespace PPGT
 			packet.Write(chunkCount);
 			packet.SendToEveryone(1);
 
-			ModUtils.Log("Sending contraption baseId=0x{0:X8} with {1} chunks ({2} bytes)", baseId, chunkCount, bytes.Length);
-			for (int i = 0; i < chunkCount; i++)
+			ModUtils.Log("Sending contraption baseId=0x{0:X8} with {1} chunks ({2} -> {3} bytes)", baseId, chunkCount, rawBytes.Length, bytes.Length);
+			int sendSeq = ++OutgoingSeq;
+
+			if (chunkCount <= ChunksPerFrame)
+			{
+				SendChunkRange(bytes, 0, chunkCount);
+				FinishOutgoingTransfer();
+				return;
+			}
+
+			SendChunkRange(bytes, 0, ChunksPerFrame);
+			if (CoroutineHost.StartRoutine(StreamRemainingChunks(bytes, ChunksPerFrame, chunkCount, sendSeq)) == null)
+			{
+				SendChunkRange(bytes, ChunksPerFrame, chunkCount);
+				FinishOutgoingTransfer();
+			}
+		}
+
+		private static void SendChunkRange(byte[] bytes, int startChunk, int endChunk)
+		{
+			for (int i = startChunk; i < endChunk; i++)
 			{
 				int len = Mathf.Min(MaxChunkSize, bytes.Length - i * MaxChunkSize);
 				byte[] chunk = new byte[len];
@@ -54,7 +77,26 @@ namespace PPGT
 				chunkPacket.Write(chunk);
 				chunkPacket.SendToEveryone(1);
 			}
+		}
 
+		private static IEnumerator StreamRemainingChunks(byte[] bytes, int nextChunk, int chunkCount, int sendSeq)
+		{
+			while (nextChunk < chunkCount)
+			{
+				yield return null;
+				if (OutgoingSeq != sendSeq || !LobbyManager.LobbyIsExists)
+				{
+					yield break;
+				}
+				int endChunk = Mathf.Min(chunkCount, nextChunk + ChunksPerFrame);
+				SendChunkRange(bytes, nextChunk, endChunk);
+				nextChunk = endChunk;
+			}
+			FinishOutgoingTransfer();
+		}
+
+		private static void FinishOutgoingTransfer()
+		{
 			IsBusy = false;
 			LoadedMembersCount = 0;
 			Current = null;
@@ -69,17 +111,8 @@ namespace PPGT
 			}
 			IsBusy = true;
 			int seq = ++TransferSeq;
-			CoroutineHost.DelayedCoroutine(5.0f, delegate
-			{
-				if (IsBusy && TransferSeq == seq)
-				{
-					ModUtils.Log("Contraption receive timeout (5s); resetting transfer");
-					IsBusy = false;
-					LoadedMembersCount = 0;
-					Current = null;
-					WaitLoadingScreen.Hide();
-				}
-			});
+			LastChunkTime = Time.unscaledTime;
+			CoroutineHost.StartRoutine(WatchTransferTimeout(seq));
 			Current = new ContraptionData
 			{
 				BaseId = baseId,
@@ -87,9 +120,32 @@ namespace PPGT
 				Flipped = flipped,
 				ChunkCount = chunkCount,
 				ReceivedChunks = 0,
-				Bytes = new List<byte>()
+				Bytes = new List<byte>(Mathf.Max(0, chunkCount) * 16384)
 			};
 			ModUtils.Log("Receiving contraption baseId=0x{0:X8} with {1} chunks", baseId, chunkCount);
+		}
+
+		private static IEnumerator WatchTransferTimeout(int seq)
+		{
+			WaitForSecondsRealtime wait = new WaitForSecondsRealtime(1.0f);
+			while (IsBusy && TransferSeq == seq && Current != null)
+			{
+				yield return wait;
+				if (!IsBusy || TransferSeq != seq || Current == null)
+				{
+					yield break;
+				}
+				if (Time.unscaledTime - LastChunkTime > ReceiveInactivityTimeoutSec)
+				{
+					ModUtils.Log("Contraption receive inactivity timeout ({0}s, received {1}/{2} chunks); resetting transfer",
+						ReceiveInactivityTimeoutSec, Current.ReceivedChunks, Current.ChunkCount);
+					IsBusy = false;
+					LoadedMembersCount = 0;
+					Current = null;
+					WaitLoadingScreen.Hide();
+					yield break;
+				}
+			}
 		}
 
 		internal static void ReceiveChunk(byte[] chunk)
@@ -103,9 +159,13 @@ namespace PPGT
 			{
 				throw new Exception("Chunk is too big");
 			}
+			LastChunkTime = Time.unscaledTime;
 			Current.Bytes.AddRange(chunk);
 			Current.ReceivedChunks++;
-			ModUtils.Log("Received chunk {0}/{1} ({2} bytes)", Current.ReceivedChunks, Current.ChunkCount, chunk.Length);
+			if (Current.ReceivedChunks == Current.ChunkCount || Current.ReceivedChunks % 16 == 0)
+			{
+				ModUtils.Log("Received chunk {0}/{1} ({2} bytes)", Current.ReceivedChunks, Current.ChunkCount, chunk.Length);
+			}
 			if (Current.ReceivedChunks >= Current.ChunkCount)
 			{
 				ContraptionData completed = Current;
@@ -133,7 +193,8 @@ namespace PPGT
 			{
 				throw new Exception("Contraption is null");
 			}
-			IEnumerable<ObjectState> objectStates = Patcher.Serializer.Deserialize<IEnumerable<ObjectState>>(data.Bytes.ToArray());
+			byte[] payload = DecompressBytesIfNeeded(data.Bytes.ToArray());
+			IEnumerable<ObjectState> objectStates = Patcher.Serializer.Deserialize<IEnumerable<ObjectState>>(payload);
 			IsSpawningRemoteContraption = true;
 			UniqueObject.BeginForcedScope(data.BaseId);
 			try
@@ -158,9 +219,40 @@ namespace PPGT
 			new Packet(PacketType.SpawnContraptionComplete).SendToEveryone(1);
 		}
 
+		private static byte[] CompressBytes(byte[] raw)
+		{
+			using (MemoryStream ms = new MemoryStream())
+			{
+				using (GZipStream gz = new GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
+				{
+					gz.Write(raw, 0, raw.Length);
+				}
+				return ms.ToArray();
+			}
+		}
+
+		private static byte[] DecompressBytesIfNeeded(byte[] data)
+		{
+			if (data == null || data.Length < 2 || data[0] != 0x1F || data[1] != 0x8B)
+			{
+				return data;
+			}
+			using (MemoryStream input = new MemoryStream(data))
+			using (GZipStream gz = new GZipStream(input, CompressionMode.Decompress))
+			using (MemoryStream output = new MemoryStream())
+			{
+				gz.CopyTo(output);
+				return output.ToArray();
+			}
+		}
+
 		private const int MaxChunkSize = 65535;
+		private const int ChunksPerFrame = 16;
+		private const float ReceiveInactivityTimeoutSec = 15.0f;
 		private static int LoadedMembersCount;
 		private static int TransferSeq;
+		private static int OutgoingSeq;
+		private static float LastChunkTime;
 		private static ContraptionData Current;
 
 		internal class ContraptionData

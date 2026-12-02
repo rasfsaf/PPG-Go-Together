@@ -12,6 +12,10 @@ namespace PPGT.PacketSystem
 		private float _telemetryTimer;
 		private readonly Dictionary<uint, byte[]> _coalescedRigidbodySync = new Dictionary<uint, byte[]>(256);
 		private readonly List<uint> _coalescedOrder = new List<uint>(256);
+		private readonly Dictionary<uint, byte[]> _coalescedTransformSync = new Dictionary<uint, byte[]>(128);
+		private readonly List<uint> _coalescedTransformOrder = new List<uint>(128);
+		private readonly Dictionary<uint, byte[]> _coalescedScaleSync = new Dictionary<uint, byte[]>(64);
+		private readonly List<uint> _coalescedScaleOrder = new List<uint>(64);
 
 		internal static void Start()
 		{
@@ -41,6 +45,10 @@ namespace PPGT.PacketSystem
 			}
 			_coalescedRigidbodySync.Clear();
 			_coalescedOrder.Clear();
+			_coalescedTransformSync.Clear();
+			_coalescedTransformOrder.Clear();
+			_coalescedScaleSync.Clear();
+			_coalescedScaleOrder.Clear();
 
 			NetworkClient.DrainEvents(
 				onControl: (op, data) =>
@@ -71,6 +79,26 @@ namespace PPGT.PacketSystem
 								_coalescedRigidbodySync[objId] = rawBytes;
 								return;
 							}
+							if (pType == PacketType.TransformSync)
+							{
+								uint objId = BitConverter.ToUInt32(rawBytes, 4);
+								if (!_coalescedTransformSync.ContainsKey(objId))
+								{
+									_coalescedTransformOrder.Add(objId);
+								}
+								_coalescedTransformSync[objId] = rawBytes;
+								return;
+							}
+							if (pType == PacketType.TransformScaleSync)
+							{
+								uint objId = BitConverter.ToUInt32(rawBytes, 4);
+								if (!_coalescedScaleSync.ContainsKey(objId))
+								{
+									_coalescedScaleOrder.Add(objId);
+								}
+								_coalescedScaleSync[objId] = rawBytes;
+								return;
+							}
 						}
 
 						Packet packet = new Packet(rawBytes);
@@ -92,25 +120,35 @@ namespace PPGT.PacketSystem
 				}
 			);
 
-			if (_coalescedOrder.Count > 0 && PacketHandler.Receivers.TryGetValue(PacketType.RigidbodySync, out PacketHandler rbHandler))
+			FlushCoalesced(PacketType.RigidbodySync, _coalescedOrder, _coalescedRigidbodySync);
+			FlushCoalesced(PacketType.TransformSync, _coalescedTransformOrder, _coalescedTransformSync);
+			FlushCoalesced(PacketType.TransformScaleSync, _coalescedScaleOrder, _coalescedScaleSync);
+		}
+
+		private static void FlushCoalesced(PacketType type, List<uint> order, Dictionary<uint, byte[]> map)
+		{
+			if (order.Count == 0)
 			{
-				for (int i = 0; i < _coalescedOrder.Count; i++)
+				return;
+			}
+			if (PacketHandler.Receivers.TryGetValue(type, out PacketHandler handler))
+			{
+				for (int i = 0; i < order.Count; i++)
 				{
 					try
 					{
-						byte[] rawBytes = _coalescedRigidbodySync[_coalescedOrder[i]];
-						Packet packet = new Packet(rawBytes);
-						rbHandler.Handle(packet);
+						Packet packet = new Packet(map[order[i]]);
+						handler.Handle(packet);
 						PacketCounter.IncrementIncomingPackets();
 					}
 					catch (Exception ex)
 					{
-						ModUtils.Log("Coalesced RigidbodySync handling error: {0}", ex);
+						ModUtils.Log("Coalesced {0} handling error: {1}", type, ex);
 					}
 				}
-				_coalescedRigidbodySync.Clear();
-				_coalescedOrder.Clear();
 			}
+			map.Clear();
+			order.Clear();
 		}
 	}
 }

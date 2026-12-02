@@ -16,7 +16,13 @@ namespace PPGT
 			base.transform.position = MousePositionSync.GetWorldPosition(playerId);
 			this.m_PlayerId = playerId;
 			base.transform.localScale = new Vector3(flipped ? (-1f) : 1f, 1f, 1f);
-			for (int i = 0; i < outline.Rectangles.Length; i++)
+			if (outline == null || outline.Rectangles == null || outline.Rectangles.Length == 0)
+			{
+				return;
+			}
+			int count = outline.Rectangles.Length;
+			int step = count > 400 ? Mathf.CeilToInt(count / 400f) : 1;
+			for (int i = 0; i < count; i += step)
 			{
 				RotatedRectangle rotatedRectangle = outline.Rectangles[i];
 				GameObject gameObject = UnityEngine.Object.Instantiate<GameObject>(SpawnableOutlineBehaviour.Instance.RectPrefab, base.transform);

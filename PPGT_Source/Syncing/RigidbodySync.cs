@@ -75,7 +75,7 @@ namespace PPGT.Syncing
 					}
 					rb.WakeUp();
 				}
-				else if (posDelta.sqrMagnitude < 0.0004f && rb.velocity.sqrMagnitude < 0.01f && rotDelta < 1.0f)
+				else if (posDelta.sqrMagnitude < 0.0016f && rb.velocity.sqrMagnitude < 0.01f && rotDelta < 2.0f)
 				{
 					return;
 				}
@@ -132,6 +132,7 @@ namespace PPGT.Syncing
 			this.m_IsLimb = base.GetComponent<LimbBehaviour>() != null;
 			uint id = networkPhysicalObject.UniqueObject != null ? networkPhysicalObject.UniqueObject.ID : 0U;
 			this.m_SendTimer = (id % 8U) * (Settings.ObjectsPacketPerSecTime * 0.125f);
+			this.m_NextJointCheckTime = Time.unscaledTime + (id % 32U) * 0.03125f;
 			this.m_Initialized = true;
 		}
 

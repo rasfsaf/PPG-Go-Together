@@ -41,9 +41,11 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			if (rb.interpolation != RigidbodyInterpolation2D.Interpolate)
+			bool allowInterpolation = NetworkPhysicalObject.Count <= 250;
+			RigidbodyInterpolation2D desiredInterp = allowInterpolation ? RigidbodyInterpolation2D.Interpolate : RigidbodyInterpolation2D.None;
+			if (rb.interpolation != desiredInterp)
 			{
-				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
+				rb.interpolation = desiredInterp;
 			}
 
 			if (rb.bodyType == RigidbodyType2D.Dynamic)
@@ -70,7 +72,8 @@ namespace PPGT.Syncing
 			float velError = Vector2.Distance(rb.velocity, nextVel);
 			float rotError = Mathf.Abs(Mathf.DeltaAngle(rb.rotation, nextRot));
 
-			if (posError > TeleportThreshold)
+			float teleportThreshold = hasJoints ? 12.0f : TeleportThreshold;
+			if (posError > teleportThreshold)
 			{
 				rb.position = nextPos;
 				rb.rotation = nextRot;
@@ -89,7 +92,9 @@ namespace PPGT.Syncing
 			}
 
 			// Zone of peace: let Box2D handle resting contacts and joint constraints natively once aligned
-			if (posError < DeadbandPos && velError < DeadbandVel && rotError < DeadbandRotDeg)
+			float effectivePosDeadband = isNearlyStationary ? 0.04f : DeadbandPos;
+			float effectiveRotDeadband = isNearlyStationary ? 2.0f : DeadbandRotDeg;
+			if (posError < effectivePosDeadband && velError < DeadbandVel && rotError < effectiveRotDeadband)
 			{
 				return;
 			}

@@ -30,6 +30,52 @@ namespace PPGT.Syncing
 		private void Awake()
 		{
 			this._npo = this.GetComponent<NetworkPhysicalObject>();
+			this._nextCheckTime = Time.unscaledTime + (Mathf.Abs(this.GetInstanceID()) % 32) * 0.03125f;
+		}
+
+		private void Start()
+		{
+			if (!LobbyManager.LobbyIsExists)
+			{
+				return;
+			}
+			bool isOwner = this._npo != null ? this._npo.IsMine : LobbyManager.IsHost;
+			if (!isOwner)
+			{
+				LockNonGoreJoints();
+			}
+		}
+
+		private void LockNonGoreJoints()
+		{
+			_goreCache.Clear();
+			this.GetComponents<GoreStringBehaviour>(_goreCache);
+			_jointCache.Clear();
+			this.GetComponents<Joint2D>(_jointCache);
+			for (int i = 0; i < _jointCache.Count; i++)
+			{
+				Joint2D j = _jointCache[i];
+				if (j == null) continue;
+				bool isGoreJoint = false;
+				for (int g = 0; g < _goreCache.Count; g++)
+				{
+					if (_goreCache[g] != null && _goreCache[g].Joint == j)
+					{
+						isGoreJoint = true;
+						break;
+					}
+				}
+				if (isGoreJoint) continue;
+				if (!float.IsPositiveInfinity(j.breakForce) || !float.IsPositiveInfinity(j.breakTorque))
+				{
+					if (!this._savedLimits.ContainsKey(j))
+					{
+						this._savedLimits[j] = new BreakLimits { Force = j.breakForce, Torque = j.breakTorque };
+					}
+					j.breakForce = float.PositiveInfinity;
+					j.breakTorque = float.PositiveInfinity;
+				}
+			}
 		}
 
 		private void FixedUpdate()
@@ -65,32 +111,7 @@ namespace PPGT.Syncing
 					}
 				}
 
-				_jointCache.Clear();
-				this.GetComponents<Joint2D>(_jointCache);
-				for (int i = 0; i < _jointCache.Count; i++)
-				{
-					Joint2D j = _jointCache[i];
-					if (j == null) continue;
-					bool isGoreJoint = false;
-					for (int g = 0; g < _goreCache.Count; g++)
-					{
-						if (_goreCache[g] != null && _goreCache[g].Joint == j)
-						{
-							isGoreJoint = true;
-							break;
-						}
-					}
-					if (isGoreJoint) continue;
-					if (!float.IsPositiveInfinity(j.breakForce) || !float.IsPositiveInfinity(j.breakTorque))
-					{
-						if (!this._savedLimits.ContainsKey(j))
-						{
-							this._savedLimits[j] = new BreakLimits { Force = j.breakForce, Torque = j.breakTorque };
-						}
-						j.breakForce = float.PositiveInfinity;
-						j.breakTorque = float.PositiveInfinity;
-					}
-				}
+				LockNonGoreJoints();
 
 				_wireCache.Clear();
 				this.GetComponents<WireBehaviour>(_wireCache);
