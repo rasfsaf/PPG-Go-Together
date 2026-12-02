@@ -1132,11 +1132,6 @@ namespace PPGT
 							if (__result[i] != null)
 							{
 								SyncCore.EnsureSyncable(__result[i]);
-								TransformSync transformSync;
-								if (__result[i].TryGetComponent<TransformSync>(out transformSync))
-								{
-									transformSync.ForcedSend();
-								}
 							}
 						}
 					}

@@ -18,12 +18,22 @@ namespace PPGT.Syncing
 		// Token: 0x06000193 RID: 403 RVA: 0x0000951C File Offset: 0x0000771C
 		private void Update()
 		{
-			if (this.m_Initialized && LobbyManager.LobbyIsExists && !LobbyManager.IsHost)
+			if (this.m_Initialized && this.m_HasActiveLerp && LobbyManager.LobbyIsExists && !LobbyManager.IsHost)
 			{
-				float num = (Time.unscaledTime - this.m_ReceiveTime) * (float)Settings.PropertiesPacketPerSec;
-				this.NetworkPhysicalObject.PhysicalBehaviour.Temperature = Mathf.Lerp(this.m_ReceivedTemperature, this.m_TargetTemperature, num);
-				this.NetworkPhysicalObject.PhysicalBehaviour.Charge = Mathf.Lerp(this.m_ReceivedCharge, this.m_TargetCharge, num);
-				this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity = Mathf.Lerp(this.m_ReceivedBurnIntensity, this.m_TargetBurnIntensity, num);
+				float num = Mathf.Clamp01((Time.unscaledTime - this.m_ReceiveTime) * (float)Settings.PropertiesPacketPerSec);
+				if (num >= 1f)
+				{
+					this.NetworkPhysicalObject.PhysicalBehaviour.Temperature = this.m_TargetTemperature;
+					this.NetworkPhysicalObject.PhysicalBehaviour.Charge = this.m_TargetCharge;
+					this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity = this.m_TargetBurnIntensity;
+					this.m_HasActiveLerp = false;
+				}
+				else
+				{
+					this.NetworkPhysicalObject.PhysicalBehaviour.Temperature = Mathf.Lerp(this.m_ReceivedTemperature, this.m_TargetTemperature, num);
+					this.NetworkPhysicalObject.PhysicalBehaviour.Charge = Mathf.Lerp(this.m_ReceivedCharge, this.m_TargetCharge, num);
+					this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity = Mathf.Lerp(this.m_ReceivedBurnIntensity, this.m_TargetBurnIntensity, num);
+				}
 			}
 		}
 
@@ -39,7 +49,7 @@ namespace PPGT.Syncing
 			this.m_ReceivedCharge = (this.m_TargetCharge = (this.m_LastCharge = this.NetworkPhysicalObject.PhysicalBehaviour.Charge));
 			this.m_ReceivedBurnIntensity = (this.m_TargetBurnIntensity = (this.m_LastBurnIntensity = this.NetworkPhysicalObject.PhysicalBehaviour.BurnIntensity));
 			this.m_LastOnFire = this.NetworkPhysicalObject.PhysicalBehaviour.OnFire;
-			if (LobbyManager.LobbyIsExists)
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
 				base.StartCoroutine(this.SendPacket());
 			}
@@ -56,6 +66,7 @@ namespace PPGT.Syncing
 			this.m_ReceivedBurnIntensity = this.m_TargetBurnIntensity;
 			this.m_TargetBurnIntensity = burnIntensity;
 			this.m_ReceiveTime = Time.unscaledTime;
+			this.m_HasActiveLerp = true;
 
 			PhysicalBehaviour pb = this.NetworkPhysicalObject != null ? this.NetworkPhysicalObject.PhysicalBehaviour : null;
 			if (pb != null && pb.OnFire != onFire)
@@ -106,6 +117,7 @@ namespace PPGT.Syncing
 
 		// Token: 0x040000AA RID: 170
 		private bool m_Initialized;
+		private bool m_HasActiveLerp;
 
 		// Token: 0x040000AB RID: 171
 		private float m_LastBurnIntensity;

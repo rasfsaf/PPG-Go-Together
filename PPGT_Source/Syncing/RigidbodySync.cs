@@ -9,21 +9,6 @@ namespace PPGT.Syncing
 	[SkipSerialisation]
 	internal class RigidbodySync : MonoBehaviour
 	{
-		private struct StateSnapshot
-		{
-			internal float Time;
-			internal Vector2 Pos;
-			internal Vector2 Vel;
-			internal float Rot;
-			internal float AngVel;
-		}
-
-		private readonly Queue<StateSnapshot> m_Snapshots = new Queue<StateSnapshot>();
-		private float m_PlayTime;
-		private float m_PrevSnapshotTime;
-
-		internal static float PlaybackBufferDelay => 0f;
-
 		internal NetworkPhysicalObject NetworkPhysicalObject { get; private set; }
 
 		private void Update()
@@ -69,23 +54,35 @@ namespace PPGT.Syncing
 			}
 
 			float elapsed = Mathf.Clamp(Time.unscaledTime - this.m_ReceiveTime, 0f, 2.0f);
-
-			if (elapsed <= 0.25f && rb.IsSleeping())
-			{
-				rb.WakeUp();
-			}
-
-			if (rb.interpolation != RigidbodyInterpolation2D.Interpolate)
-			{
-				rb.interpolation = RigidbodyInterpolation2D.Interpolate;
-			}
-
 			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f;
+
 			// If a moving body has no host packet for >0.25s, let local Box2D physics predict forward naturally with collisions.
-			// Settled/stationary bodies always stay anchored to their last host pose so attachments/ragdolls don't drift.
+			// Settled/stationary bodies stay anchored only when drifted; otherwise let Box2D sleep them.
 			if (!isNearlyStationary && elapsed > 0.25f)
 			{
 				return;
+			}
+
+			if (isNearlyStationary)
+			{
+				Vector2 posDelta = rb.position - this.m_TargetPosition;
+				float rotDelta = Mathf.Abs(Mathf.DeltaAngle(rb.rotation, this.m_TargetRotation));
+				if (rb.IsSleeping())
+				{
+					if (posDelta.sqrMagnitude < 0.0025f && rotDelta < 2.0f)
+					{
+						return;
+					}
+					rb.WakeUp();
+				}
+				else if (posDelta.sqrMagnitude < 0.0004f && rb.velocity.sqrMagnitude < 0.01f && rotDelta < 1.0f)
+				{
+					return;
+				}
+			}
+			else if (elapsed <= 0.25f && rb.IsSleeping())
+			{
+				rb.WakeUp();
 			}
 
 			Vector2 nextPos;
@@ -113,7 +110,7 @@ namespace PPGT.Syncing
 			float now = Time.unscaledTime;
 			if (!this.m_IsLimb && now >= this.m_NextJointCheckTime)
 			{
-				this.m_NextJointCheckTime = now + 0.25f;
+				this.m_NextJointCheckTime = now + 1.0f;
 				this.m_HasCachedJoint = base.GetComponent<Joint2D>() != null;
 			}
 			bool hasJoints = this.m_IsLimb || this.m_HasCachedJoint;
@@ -133,6 +130,8 @@ namespace PPGT.Syncing
 			this.m_ReceivedRotation = (this.m_TargetRotation = (this.m_LastRotation = rb.rotation));
 			this.m_ReceivedAngularVelocity = (this.m_TargetAngularVelocity = (this.m_LastAngularVelocity = rb.angularVelocity));
 			this.m_IsLimb = base.GetComponent<LimbBehaviour>() != null;
+			uint id = networkPhysicalObject.UniqueObject != null ? networkPhysicalObject.UniqueObject.ID : 0U;
+			this.m_SendTimer = (id % 8U) * (Settings.ObjectsPacketPerSecTime * 0.125f);
 			this.m_Initialized = true;
 		}
 
@@ -157,30 +156,6 @@ namespace PPGT.Syncing
 				this.m_LastRecvSeq = seq;
 				this.m_HasSeq = true;
 			}
-			if (this.m_Snapshots.Count == 0 && now - this.m_ReceiveTime > 0.25f)
-			{
-				Rigidbody2D rb = this.NetworkPhysicalObject.PhysicalBehaviour != null ? this.NetworkPhysicalObject.PhysicalBehaviour.rigidbody : null;
-				if (rb != null)
-				{
-					this.m_ReceivedPosition = rb.position;
-					this.m_ReceivedVelocity = rb.velocity;
-					this.m_ReceivedRotation = rb.rotation;
-					this.m_ReceivedAngularVelocity = rb.angularVelocity;
-					this.m_PrevSnapshotTime = now - Settings.ObjectsPacketPerSecTime;
-				}
-			}
-			this.m_Snapshots.Enqueue(new StateSnapshot
-			{
-				Time = now,
-				Pos = position,
-				Vel = velocity,
-				Rot = rotation,
-				AngVel = angularVelocity
-			});
-			while (this.m_Snapshots.Count > 8)
-			{
-				this.m_Snapshots.Dequeue();
-			}
 			this.m_TargetPosition = position;
 			this.m_TargetVelocity = velocity;
 			this.m_TargetRotation = rotation;
@@ -191,9 +166,8 @@ namespace PPGT.Syncing
 
 		internal void StartPacketSending()
 		{
-			this.m_SendTimer = Settings.ObjectsPacketPerSecTime;
-			this.m_Snapshots.Clear();
-			this.m_PlayTime = 0f;
+			uint id = this.NetworkPhysicalObject != null && this.NetworkPhysicalObject.UniqueObject != null ? this.NetworkPhysicalObject.UniqueObject.ID : 0U;
+			this.m_SendTimer = (id % 8U) * (Settings.ObjectsPacketPerSecTime * 0.125f);
 		}
 
 		internal void StopPacketSending()
@@ -222,12 +196,12 @@ namespace PPGT.Syncing
 
 		private void SendStateIfChanged(Rigidbody2D rb)
 		{
-			bool moved = !ModUtils.Approximately(this.m_LastPosition.x, rb.position.x, 0.001f)
-				|| !ModUtils.Approximately(this.m_LastPosition.y, rb.position.y, 0.001f)
-				|| !ModUtils.Approximately(this.m_LastVelocity.x, rb.velocity.x, 0.001f)
-				|| !ModUtils.Approximately(this.m_LastVelocity.y, rb.velocity.y, 0.001f)
-				|| !ModUtils.Approximately(this.m_LastRotation, rb.rotation, 0.001f)
-				|| !ModUtils.Approximately(this.m_LastAngularVelocity, rb.angularVelocity, 0.001f);
+			bool moved = !ModUtils.Approximately(this.m_LastPosition.x, rb.position.x, 0.002f)
+				|| !ModUtils.Approximately(this.m_LastPosition.y, rb.position.y, 0.002f)
+				|| !ModUtils.Approximately(this.m_LastVelocity.x, rb.velocity.x, 0.005f)
+				|| !ModUtils.Approximately(this.m_LastVelocity.y, rb.velocity.y, 0.005f)
+				|| !ModUtils.Approximately(this.m_LastRotation, rb.rotation, 0.05f)
+				|| !ModUtils.Approximately(this.m_LastAngularVelocity, rb.angularVelocity, 0.05f);
 
 			if (moved || this.m_WasMoving)
 			{

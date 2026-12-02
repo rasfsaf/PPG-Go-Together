@@ -49,8 +49,22 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			float num = Mathf.Clamp01((Time.unscaledTime - this.m_ReceiveTime) * (float)Settings.ObjectsPacketPerSec);
-			base.transform.localScale = Vector2.Lerp(this.m_ReceivedScale, this.m_TargetScale, num);
+			if (this.m_HasActiveLerp)
+			{
+				float num = Mathf.Clamp01((Time.unscaledTime - this.m_ReceiveTime) * (float)Settings.ObjectsPacketPerSec);
+				Vector2 nextScale = num >= 1f
+					? this.m_TargetScale
+					: Vector2.Lerp(this.m_ReceivedScale, this.m_TargetScale, num);
+				Vector3 currentScale = base.transform.localScale;
+				if (!ModUtils.Approximately(currentScale.x, nextScale.x, 0.0001f) || !ModUtils.Approximately(currentScale.y, nextScale.y, 0.0001f))
+				{
+					base.transform.localScale = nextScale;
+				}
+				if (num >= 1f)
+				{
+					this.m_HasActiveLerp = false;
+				}
+			}
 		}
 
 		internal void Initialize(NetworkPhysicalObject networkPhysicalObject)
@@ -68,6 +82,7 @@ namespace PPGT.Syncing
 			this.m_ReceivedScale = this.m_TargetScale;
 			this.m_TargetScale = scale;
 			this.m_ReceiveTime = Time.unscaledTime;
+			this.m_HasActiveLerp = true;
 		}
 
 		internal void StartPacketSending()
@@ -82,6 +97,7 @@ namespace PPGT.Syncing
 
 		private bool m_CanSendPacket;
 		private bool m_Initialized;
+		private bool m_HasActiveLerp;
 		private float m_SendTimer;
 		private Vector2 m_LastScale;
 		private Vector2 m_ReceivedScale;
