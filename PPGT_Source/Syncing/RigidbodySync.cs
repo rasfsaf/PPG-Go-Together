@@ -48,8 +48,22 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			if (rb.bodyType == RigidbodyType2D.Static || !this.m_HasReceivedPacket)
+			if (!this.m_HasReceivedPacket)
 			{
+				return;
+			}
+
+			if (rb.bodyType == RigidbodyType2D.Static)
+			{
+				Vector2 staticPosDelta = rb.position - this.m_TargetPosition;
+				float staticRotDelta = Mathf.Abs(Mathf.DeltaAngle(rb.rotation, this.m_TargetRotation));
+				if (staticPosDelta.sqrMagnitude >= 0.0001f || staticRotDelta >= 0.05f)
+				{
+					rb.position = this.m_TargetPosition;
+					rb.rotation = this.m_TargetRotation;
+					rb.transform.position = new Vector3(this.m_TargetPosition.x, this.m_TargetPosition.y, rb.transform.position.z);
+					rb.transform.rotation = Quaternion.Euler(0f, 0f, this.m_TargetRotation);
+				}
 				return;
 			}
 

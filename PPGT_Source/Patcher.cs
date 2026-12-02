@@ -1205,25 +1205,21 @@ namespace PPGT
 						}
 						if (__instance.Title == "Angle in degrees")
 						{
-							if (!LobbyManager.IsHost)
+							button.onClick.AddListener(delegate
 							{
-								button.onClick.AddListener(delegate
+								foreach (PhysicalBehaviour physicalBehaviour in Patcher.LastSelectedObjects)
 								{
-									foreach (PhysicalBehaviour physicalBehaviour in Patcher.LastSelectedObjects)
+									UniqueObject uniqueObject;
+									if (physicalBehaviour && physicalBehaviour.TryGetComponent<UniqueObject>(out uniqueObject))
 									{
-										UniqueObject uniqueObject;
-										if (physicalBehaviour && physicalBehaviour.TryGetComponent<UniqueObject>(out uniqueObject))
-										{
-											Packet packet = new Packet(PacketType.ObjectRotation);
-											packet.Write(uniqueObject.ID);
-											packet.Write(physicalBehaviour.transform.eulerAngles.z);
-											packet.SendToHost(1);
-										}
+										Packet packet = new Packet(PacketType.ObjectRotation);
+										packet.Write(uniqueObject.ID);
+										packet.Write(physicalBehaviour.transform.eulerAngles.z);
+										packet.SendToEveryone(1);
 									}
-								});
-								return;
-							}
-							break;
+								}
+							});
+							return;
 						}
 						else
 						{

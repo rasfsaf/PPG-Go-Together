@@ -46,9 +46,22 @@ namespace PPGT.Syncing
 				return;
 			}
 
+			var reverseJoints = new Dictionary<Rigidbody2D, List<GameObject>>();
+			foreach (Joint2D j in UnityEngine.Object.FindObjectsOfType<Joint2D>())
+			{
+				if (j == null || j.connectedBody == null) continue;
+				List<GameObject> list;
+				if (!reverseJoints.TryGetValue(j.connectedBody, out list))
+				{
+					list = new List<GameObject>(2);
+					reverseJoints[j.connectedBody] = list;
+				}
+				list.Add(j.gameObject);
+			}
+
 			var queue = new Queue<GameObject>(roots);
 			var visited = new HashSet<GameObject>();
-			while (queue.Count > 0 && s_ActiveTargets.Count < 64)
+			while (queue.Count > 0 && s_ActiveTargets.Count < 256)
 			{
 				GameObject go = queue.Dequeue();
 				if (go == null || !go.activeInHierarchy || !visited.Add(go)) continue;
@@ -65,6 +78,18 @@ namespace PPGT.Syncing
 						if (j != null && j.connectedBody != null && !visited.Contains(j.connectedBody.gameObject))
 						{
 							queue.Enqueue(j.connectedBody.gameObject);
+						}
+					}
+					Rigidbody2D dsRb;
+					List<GameObject> incoming;
+					if (ds.TryGetComponent<Rigidbody2D>(out dsRb) && reverseJoints.TryGetValue(dsRb, out incoming))
+					{
+						for (int i = 0; i < incoming.Count; i++)
+						{
+							if (incoming[i] != null && !visited.Contains(incoming[i]))
+							{
+								queue.Enqueue(incoming[i]);
+							}
 						}
 					}
 					GripBehaviour gripBehaviour;
