@@ -134,8 +134,17 @@ Write-Host "  1. For YOU (this PC):       $selfAddr" -ForegroundColor White
 if ($physLan) {
     Write-Host "  2. For LAN friends:         $($physLan.Ip):$Port  ($($physLan.Alias))" -ForegroundColor Cyan
 }
-foreach ($m in $meshVpns) {
-    Write-Host "  2b. For Mesh VPN friends:   $m" -ForegroundColor Cyan
+if ($meshVpns.Count -gt 0) {
+    foreach ($m in $meshVpns) {
+        Write-Host "  2b. For Mesh VPN friends:   $m" -ForegroundColor Cyan
+    }
+    Write-Host "      [i] Friends must join your same Radmin/Mesh VPN network (no router port forwarding needed)." -ForegroundColor DarkGray
+    if ($physLan) {
+        Write-Host "          (Same home Wi-Fi/LAN? Option 2 is faster, though 2b works too if their Mesh VPN is on.)" -ForegroundColor DarkGray
+    }
+    if ($bindAddr -ne "0.0.0.0") {
+        Write-Host "      [!] Note: Server is bound to $bindAddr due to Tunnel VPN; Mesh VPN IP may not be reachable." -ForegroundColor DarkYellow
+    }
 }
 if ($publicIp) {
     $lanTarget = if ($physLan) { " -> $($physLan.Ip)" } else { "" }
