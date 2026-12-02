@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using PPGT.LobbySystem;
+using PPGT.Network;
 using PPGT.PacketSystem;
 using UnityEngine;
 
@@ -20,7 +21,7 @@ namespace PPGT.Syncing
 				this.m_TargetVelocity = (this.m_ReceivedVelocity = rb.velocity);
 				this.m_TargetRotation = (this.m_ReceivedRotation = rb.rotation);
 				this.m_TargetAngularVelocity = (this.m_ReceivedAngularVelocity = rb.angularVelocity);
-				this.m_ReceiveTime = Time.unscaledTime;
+				this.m_ReceiveTime = Time.time;
 			}
 		}
 
@@ -40,7 +41,7 @@ namespace PPGT.Syncing
 			if (this.NetworkPhysicalObject.IsMine)
 			{
 				this.m_SendTimer += Time.fixedUnscaledDeltaTime;
-				if (this.m_SendTimer >= GetEffectiveSendInterval())
+				if (this.m_SendTimer >= GetEffectiveSendInterval(rb))
 				{
 					this.m_SendTimer = 0f;
 					this.SendStateIfChanged(rb);
@@ -67,8 +68,8 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			float elapsed = Mathf.Clamp(Time.unscaledTime - this.m_ReceiveTime, 0f, 2.0f);
-			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f;
+			float elapsed = Mathf.Clamp(Time.time - this.m_ReceiveTime, 0f, 2.0f);
+			bool isNearlyStationary = this.m_TargetVelocity.sqrMagnitude < 0.05f && Mathf.Abs(this.m_TargetAngularVelocity) < 1.0f;
 
 			// If a moving body has no host packet for >0.25s, let local Box2D physics predict forward naturally with collisions.
 			// Settled/stationary bodies stay anchored only when drifted; otherwise let Box2D sleep them.
@@ -99,6 +100,14 @@ namespace PPGT.Syncing
 				rb.WakeUp();
 			}
 
+			float now = Time.unscaledTime;
+			if (!this.m_IsLimb && now >= this.m_NextJointCheckTime)
+			{
+				this.m_NextJointCheckTime = now + 1.0f;
+				this.m_HasCachedJoint = base.GetComponent<Joint2D>() != null;
+			}
+			bool hasJoints = this.m_IsLimb || this.m_HasCachedJoint;
+
 			Vector2 nextPos;
 			Vector2 nextVel;
 			float nextRot;
@@ -112,22 +121,23 @@ namespace PPGT.Syncing
 			}
 			else
 			{
+				// Compensate for one-way network latency (scaled by timeScale) on free-flying bodies
+				float oneWayLatency = !hasJoints
+					? Mathf.Clamp(NetworkClient.PingMs * 0.0005f, 0f, 0.10f) * Time.timeScale
+					: 0f;
+				float predTime = elapsed + oneWayLatency;
 				Vector2 gravity = rb.bodyType == RigidbodyType2D.Dynamic
 					? Physics2D.gravity * rb.gravityScale
 					: Vector2.zero;
-				nextPos = this.m_TargetPosition + this.m_TargetVelocity * elapsed + 0.5f * gravity * (elapsed * elapsed);
-				nextVel = this.m_TargetVelocity + gravity * elapsed;
-				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * elapsed;
-				nextAngVel = this.m_TargetAngularVelocity;
+				float linearDamp = rb.drag > 0f ? Mathf.Exp(-rb.drag * predTime) : 1f;
+				float angularDamp = rb.angularDrag > 0f ? Mathf.Exp(-rb.angularDrag * predTime) : 1f;
+				Vector2 avgVel = this.m_TargetVelocity * ((1f + linearDamp) * 0.5f);
+				nextPos = this.m_TargetPosition + avgVel * predTime + 0.5f * gravity * (predTime * predTime);
+				nextVel = this.m_TargetVelocity * linearDamp + gravity * predTime;
+				nextRot = this.m_TargetRotation + this.m_TargetAngularVelocity * ((1f + angularDamp) * 0.5f) * predTime;
+				nextAngVel = this.m_TargetAngularVelocity * angularDamp;
 			}
 
-			float now = Time.unscaledTime;
-			if (!this.m_IsLimb && now >= this.m_NextJointCheckTime)
-			{
-				this.m_NextJointCheckTime = now + 1.0f;
-				this.m_HasCachedJoint = base.GetComponent<Joint2D>() != null;
-			}
-			bool hasJoints = this.m_IsLimb || this.m_HasCachedJoint;
 			PhysicsNormalizer.ApplyRemoteCorrection(rb, nextPos, nextVel, nextRot, nextAngVel, hasJoints, isNearlyStationary);
 		}
 
@@ -161,7 +171,7 @@ namespace PPGT.Syncing
 			{
 				return;
 			}
-			float now = Time.unscaledTime;
+			float now = Time.time;
 			if (hasSeq && this.m_HasSeq && (now - this.m_ReceiveTime <= 0.25f) && (short)(seq - this.m_LastRecvSeq) <= 0)
 			{
 				return;
@@ -209,21 +219,22 @@ namespace PPGT.Syncing
 			this.m_LastAngularVelocity = rb.angularVelocity;
 		}
 
-		private static float GetEffectiveSendInterval()
+		private static float GetEffectiveSendInterval(Rigidbody2D rb)
 		{
 			float baseInterval = Settings.ObjectsPacketPerSecTime;
+			bool isFastMoving = rb.velocity.sqrMagnitude > 1.0f || Mathf.Abs(rb.angularVelocity) > 15.0f;
 			int count = NetworkPhysicalObject.Count;
 			if (count > 400)
 			{
-				return Mathf.Max(baseInterval, 0.10f);
+				return Mathf.Max(baseInterval, isFastMoving ? 0.05f : 0.10f);
 			}
 			if (count > 200)
 			{
-				return Mathf.Max(baseInterval, 0.0667f);
+				return Mathf.Max(baseInterval, isFastMoving ? 0.04f : 0.0667f);
 			}
 			if (count > 80)
 			{
-				return Mathf.Max(baseInterval, 0.04f);
+				return Mathf.Max(baseInterval, isFastMoving ? baseInterval : 0.04f);
 			}
 			return baseInterval;
 		}

@@ -41,7 +41,7 @@ namespace PPGT.Syncing
 				return;
 			}
 
-			bool allowInterpolation = NetworkPhysicalObject.Count <= 250;
+			bool allowInterpolation = NetworkPhysicalObject.Count <= 250 || (!isNearlyStationary && nextVel.sqrMagnitude > 0.25f);
 			RigidbodyInterpolation2D desiredInterp = allowInterpolation ? RigidbodyInterpolation2D.Interpolate : RigidbodyInterpolation2D.None;
 			if (rb.interpolation != desiredInterp)
 			{
@@ -103,7 +103,7 @@ namespace PPGT.Syncing
 			bool largeJointDrift = hasJoints && (posError > 0.35f || rotError > 12.0f);
 			float gain = hasJoints
 				? (largeJointDrift ? Mathf.Min(16f, 0.45f / dt) : Mathf.Min(10f, 0.30f / dt))
-				: Mathf.Min(25f, 0.60f / dt);
+				: (!isNearlyStationary ? Mathf.Min(16f, 0.35f / dt) : Mathf.Min(25f, 0.60f / dt));
 			float maxCorr = hasJoints && !largeJointDrift ? MaxJointCorrectionSpeed : MaxCorrectionSpeed;
 
 			Vector2 posCorrectionVel = Vector2.ClampMagnitude((nextPos - rb.position) * gain, maxCorr);
