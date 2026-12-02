@@ -29,7 +29,7 @@ namespace PPGT.BepInEx
 			_logger = logger;
 			_enabled = config.Bind("Performance", "Enabled", true, "Enable runtime single-thread performance optimizations.");
 			_maxDebris = config.Bind("Performance", "MaxDebrisCount", 120, "Maximum local debris objects (shell casings, fragments) kept in scene. 0 = disable.");
-			_adaptivePhysics = config.Bind("Performance", "AdaptivePhysicsIterations", true, "Temporarily lower Physics2D solver iterations when FPS drops below TargetFps.");
+			_adaptivePhysics = config.Bind("Performance", "AdaptivePhysicsIterations", false, "Temporarily lower Physics2D solver iterations when FPS drops below TargetFps (disabled by default to prevent large contraption joint collapse).");
 			_minPhysicsIterations = config.Bind("Performance", "MinPhysicsIterations", 10, "Minimum Physics2D iterations during heavy load (clamped 4..25).");
 			_targetFps = config.Bind("Performance", "TargetFps", 50, "FPS threshold below which adaptive physics kicks in.");
 			_sleepIdleBodies = config.Bind("Performance", "SleepIdleBodies", true, "Put nearly-stationary Rigidbody2D objects to sleep to reduce Box2D solver load.");
