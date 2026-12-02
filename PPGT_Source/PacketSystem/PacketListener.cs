@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using PPGT.LobbySystem;
 using PPGT.Network;
 using PPGT.Protocol;
@@ -9,6 +10,8 @@ namespace PPGT.PacketSystem
 	internal class PacketListener : MonoBehaviour
 	{
 		private float _telemetryTimer;
+		private readonly Dictionary<uint, byte[]> _coalescedRigidbodySync = new Dictionary<uint, byte[]>(256);
+		private readonly List<uint> _coalescedOrder = new List<uint>(256);
 
 		internal static void Start()
 		{
@@ -36,6 +39,9 @@ namespace PPGT.PacketSystem
 						UniqueObject.Base != null ? UniqueObject.Base.Count : 0);
 				}
 			}
+			_coalescedRigidbodySync.Clear();
+			_coalescedOrder.Clear();
+
 			NetworkClient.DrainEvents(
 				onControl: (op, data) =>
 				{
@@ -52,6 +58,21 @@ namespace PPGT.PacketSystem
 				{
 					try
 					{
+						if (rawBytes != null && rawBytes.Length >= 8)
+						{
+							PacketType pType = (PacketType)BitConverter.ToInt32(rawBytes, 0);
+							if (pType == PacketType.RigidbodySync)
+							{
+								uint objId = BitConverter.ToUInt32(rawBytes, 4);
+								if (!_coalescedRigidbodySync.ContainsKey(objId))
+								{
+									_coalescedOrder.Add(objId);
+								}
+								_coalescedRigidbodySync[objId] = rawBytes;
+								return;
+							}
+						}
+
 						Packet packet = new Packet(rawBytes);
 						PacketHandler handler;
 						if (PacketHandler.Receivers.TryGetValue(packet.Type, out handler))
@@ -70,6 +91,26 @@ namespace PPGT.PacketSystem
 					LobbyManager.HandleUnexpectedDisconnect(reason);
 				}
 			);
+
+			if (_coalescedOrder.Count > 0 && PacketHandler.Receivers.TryGetValue(PacketType.RigidbodySync, out PacketHandler rbHandler))
+			{
+				for (int i = 0; i < _coalescedOrder.Count; i++)
+				{
+					try
+					{
+						byte[] rawBytes = _coalescedRigidbodySync[_coalescedOrder[i]];
+						Packet packet = new Packet(rawBytes);
+						rbHandler.Handle(packet);
+						PacketCounter.IncrementIncomingPackets();
+					}
+					catch (Exception ex)
+					{
+						ModUtils.Log("Coalesced RigidbodySync handling error: {0}", ex);
+					}
+				}
+				_coalescedRigidbodySync.Clear();
+				_coalescedOrder.Clear();
+			}
 		}
 	}
 }

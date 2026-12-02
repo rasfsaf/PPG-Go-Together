@@ -36,7 +36,7 @@ namespace PPGT.Syncing
 			this.m_TargetHealth = (this.m_LastHealth = this.LimbBehavour.InitialHealth);
 			this.m_TargetNumbness = (this.m_LastNumbness = this.LimbBehavour.Numbness);
 			this.m_TargetBleedingRate = (this.m_LastBleedingRate = this.LimbBehavour.CirculationBehaviour.BleedingRate);
-			if (LobbyManager.LobbyIsExists)
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
 				base.StartCoroutine(this.SendPacket());
 			}
@@ -56,11 +56,14 @@ namespace PPGT.Syncing
 			}
 			if (LobbyManager.LobbyIsExists && !LobbyManager.IsHost)
 			{
-				this.LimbBehavour.Health = this.m_TargetHealth;
-				this.LimbBehavour.Numbness = this.m_TargetNumbness;
-				this.LimbBehavour.CirculationBehaviour.BleedingRate = this.m_TargetBleedingRate;
-				this.LimbBehavour.RegenerationSpeed = 0f;
-				this.LimbBehavour.BreakingThreshold = float.PositiveInfinity;
+				if (this.LimbBehavour.RegenerationSpeed != 0f)
+				{
+					this.LimbBehavour.RegenerationSpeed = 0f;
+				}
+				if (!float.IsPositiveInfinity(this.LimbBehavour.BreakingThreshold))
+				{
+					this.LimbBehavour.BreakingThreshold = float.PositiveInfinity;
+				}
 			}
 		}
 

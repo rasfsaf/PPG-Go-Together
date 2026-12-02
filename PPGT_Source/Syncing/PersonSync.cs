@@ -27,7 +27,7 @@ namespace PPGT.Syncing
 			this.m_TargetPain = (this.m_LastPain = this.PersonBehaviour.PainLevel);
 			this.m_TargetAdrenaline = (this.m_LastAdrenaline = this.PersonBehaviour.AdrenalineLevel);
 			this.m_TargetOxygen = (this.m_LastOxygen = this.PersonBehaviour.OxygenLevel);
-			if (LobbyManager.LobbyIsExists)
+			if (LobbyManager.LobbyIsExists && LobbyManager.IsHost)
 			{
 				base.StartCoroutine(this.SendPacket());
 			}

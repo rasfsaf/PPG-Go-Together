@@ -46,7 +46,7 @@ namespace PPGT.Syncing
 				{
 					return;
 				}
-				this._nextCheckTime = now + 0.2f;
+				this._nextCheckTime = now + 1.0f;
 
 				_goreCache.Clear();
 				this.GetComponents<GoreStringBehaviour>(_goreCache);

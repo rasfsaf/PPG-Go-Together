@@ -241,7 +241,7 @@ namespace PPGT.Network
 			{
 				gen = Interlocked.Increment(ref Generation);
 				cts = new CancellationTokenSource();
-				sendQueue = new BlockingCollection<byte[]>(2048);
+				sendQueue = new BlockingCollection<byte[]>(8192);
 				Cts = cts;
 				SendQueue = sendQueue;
 			}

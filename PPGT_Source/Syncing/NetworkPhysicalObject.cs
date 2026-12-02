@@ -118,6 +118,8 @@ namespace PPGT.Syncing
 			}
 		}
 
+		internal static int Count => NetworkPhysicalObject.Base.Count;
+
 		// Token: 0x06000181 RID: 385 RVA: 0x000092A0 File Offset: 0x000074A0
 		internal static bool TryGet(uint id, out NetworkPhysicalObject obj)
 		{

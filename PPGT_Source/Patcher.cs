@@ -1140,7 +1140,15 @@ namespace PPGT
 				{
 					UniqueObject.EndScope();
 				}
-				ContraptionChunkBuilder.SendContraption(objectStates, newOrigin, flipped, ContraptionChunkBuilder.PendingOutgoingBaseId);
+				try
+				{
+					ContraptionChunkBuilder.SendContraption(objectStates, newOrigin, flipped, ContraptionChunkBuilder.PendingOutgoingBaseId);
+				}
+				catch (Exception ex)
+				{
+					ModUtils.Log("SendContraption failed: {0}", ex);
+					CoroutineHost.NextFrameCoroutine(new Action(WaitLoadingScreen.Hide));
+				}
 			}
 		}
 
@@ -1996,9 +2004,13 @@ namespace PPGT
 		[HarmonyPostfix]
 		private static void Postfix(bool flipped, ContraptionMetaData ___SelectedContraptionMetaData)
 		{
-			if (LobbyManager.LobbyIsExists)
+			if (LobbyManager.LobbyIsExists && ___SelectedContraptionMetaData != null && !string.IsNullOrEmpty(___SelectedContraptionMetaData.PathToOutlineFile))
 			{
 				ContraptionOutline contraptionOutline = ContraptionOutlineSerialiser.LoadOutline(___SelectedContraptionMetaData.PathToOutlineFile);
+				if (contraptionOutline == null)
+				{
+					return;
+				}
 				byte[] array = Patcher.Serializer.Serialize<ContraptionOutline>(contraptionOutline);
 				Packet packet = new Packet(PacketType.ShowContraptionOutline);
 				packet.WritePlayerId(LobbyManager.MyPlayerId);

@@ -40,7 +40,7 @@ namespace PPGT.Syncing
 			if (this.NetworkPhysicalObject.IsMine)
 			{
 				this.m_SendTimer += Time.fixedUnscaledDeltaTime;
-				if (this.m_SendTimer >= Settings.ObjectsPacketPerSecTime)
+				if (this.m_SendTimer >= GetEffectiveSendInterval())
 				{
 					this.m_SendTimer = 0f;
 					this.SendStateIfChanged(rb);
@@ -192,6 +192,25 @@ namespace PPGT.Syncing
 			this.m_LastVelocity = rb.velocity;
 			this.m_LastRotation = rb.rotation;
 			this.m_LastAngularVelocity = rb.angularVelocity;
+		}
+
+		private static float GetEffectiveSendInterval()
+		{
+			float baseInterval = Settings.ObjectsPacketPerSecTime;
+			int count = NetworkPhysicalObject.Count;
+			if (count > 400)
+			{
+				return Mathf.Max(baseInterval, 0.10f);
+			}
+			if (count > 200)
+			{
+				return Mathf.Max(baseInterval, 0.0667f);
+			}
+			if (count > 80)
+			{
+				return Mathf.Max(baseInterval, 0.04f);
+			}
+			return baseInterval;
 		}
 
 		private void SendStateIfChanged(Rigidbody2D rb)
