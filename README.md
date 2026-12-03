@@ -1,6 +1,10 @@
 # PPG Go Together
 
-[English](#english) | [Русский](#русский)
+> **EN:** Multiplayer mod for **People Playground** running over a custom dedicated server (.NET 8, Linux / Windows) instead of Steam P2P and Steam Lobbies.
+>
+> **RU:** Мультиплеерный мод для **People Playground**, работающий через собственный выделенный сервер (.NET 8, Linux / Windows) вместо Steam P2P и Steam Lobbies.
+
+[English](#english) | [Русский](#русский) | [Releases](https://github.com/rasfsaf/PPG-Go-Together/releases/latest)
 
 ---
 
