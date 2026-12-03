@@ -1,5 +1,5 @@
 @echo off
-title PPG Go Together v2.0.0 - Mod Installer
+title PPG Go Together v2.1.0 - Mod Installer
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1"
 if %ERRORLEVEL% NEQ 0 (
     echo.

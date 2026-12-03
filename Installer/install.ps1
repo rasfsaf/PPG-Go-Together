@@ -5,7 +5,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 Write-Host '=============================================' -ForegroundColor Cyan
-Write-Host '  PPG Go Together v2.0.0' -ForegroundColor Cyan
+Write-Host '  PPG Go Together v2.1.0' -ForegroundColor Cyan
 Write-Host '  BepInEx 5 + Mod Installer' -ForegroundColor Cyan
 Write-Host '=============================================' -ForegroundColor Cyan
 Write-Host ''
@@ -78,7 +78,7 @@ if (-not (Test-Path $payloadDir)) {
 }
 
 Write-Host "[*] Target game folder: $gameDir" -ForegroundColor Green
-Write-Host '[*] Installing BepInEx 5 + Go Together v2.0.0...' -ForegroundColor Cyan
+Write-Host '[*] Installing BepInEx 5 + Go Together v2.1.0...' -ForegroundColor Cyan
 
 Copy-Item -Path (Join-Path $payloadDir '*') -Destination $gameDir -Recurse -Force
 

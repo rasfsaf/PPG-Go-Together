@@ -1,4 +1,4 @@
-# PPG Go Together
+# PPG Go Together v2.1
 
 > **EN:** Multiplayer mod for **People Playground** running over a custom dedicated server (.NET 8, Linux / Windows) instead of Steam P2P and Steam Lobbies.
 >

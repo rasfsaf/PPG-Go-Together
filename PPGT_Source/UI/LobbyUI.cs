@@ -21,7 +21,7 @@ namespace PPGT.UI
 			MenuCard.name = "PPGT_MenuCard";
 
 			TextMeshProUGUI titleText = UIBuilder.CreateText(
-				string.Format("<b>GO TOGETHER</b>  <color=#8E96A8><size=11>v{0}</size></color>", Entrypoint.ModVersion ?? "2.0.0"),
+				string.Format("<b>GO TOGETHER</b>  <color=#8E96A8><size=11>v{0}</size></color>", Entrypoint.ModVersion ?? "2.1.0"),
 				new Vector2(248f, 22f),
 				Anchor.TopCenter);
 			titleText.transform.SetParent(MenuCard.transform, false);

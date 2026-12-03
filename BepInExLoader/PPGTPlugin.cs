@@ -10,7 +10,7 @@ using UnityEngine.SceneManagement;
 
 namespace PPGT.BepInEx
 {
-	[BepInPlugin("com.ppgt.together", "Go Together", "2.0.0")]
+	[BepInPlugin("com.ppgt.together", "Go Together", "2.1.0")]
 	public class PPGTPlugin : BaseUnityPlugin
 	{
 		private ConfigEntry<bool> _enableLegacyMods;
@@ -129,7 +129,7 @@ namespace PPGT.BepInEx
 				{
 					Name = "Go Together",
 					Author = "20iq",
-					ModVersion = "2.0.0",
+					ModVersion = "2.1.0",
 					EntryPoint = "PPGT.Mod"
 				};
 			}

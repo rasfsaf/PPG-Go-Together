@@ -2,7 +2,7 @@
   "Name": "Go Together",
   "Author": "20iq",
   "Description": "Go Together - Dedicated Server Multiplayer Edition",
-  "ModVersion": "2.0.0",
+  "ModVersion": "2.1.0",
   "GameVersion": "1.0.0",
   "ThumbnailPath": "thumb.png",
   "EntryPoint": "PPGT.Mod",
